@@ -1,4 +1,4 @@
-# component-iq
+# FNIRSI LCR-P1 Toolkit
 
 Make the cheap (~€25) **FNIRSI LCR-P1** component tester stream its readings over USB, then let an
 **AI agent (MCP)** flag fake or out-of-spec **transistors, JFETs and germanium diodes** against
