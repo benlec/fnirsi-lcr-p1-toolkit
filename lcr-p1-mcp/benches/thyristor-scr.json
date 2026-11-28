@@ -1,0 +1,31 @@
+{
+  "type": "Thyristor(one way)",
+  "aliases": ["one way", "scr"],
+  "source_doc": "test-bench-fet-thyristor.md",
+  "status": "from-code",
+  "rail_v": 4.94,
+  "pins": {
+    "gate": { "to_rail": "vcc", "via_ohm": 712 },
+    "anode": { "to_rail": "vcc", "via_ohm": 712 },
+    "cathode": { "to_rail": "gnd", "via_ohm": 0 }
+  },
+  "bias": "FUN_08008534 0x08008A12, quasi-DC steps of ~5 ms. T1: anode 712 ohm to Vcc, cathode direct to GND, gate 712 ohm to Vcc (I_G ~ 5.8 mA, I_A ~ 5.6 mA), V(anode) < 4400 mV. T2: gate 712 ohm to GND, must stay on (V(anode) < m3 + 150 mV). T3: gate hi-Z, latched (V(anode) < 3000 mV, I_A >= 2.7 mA). T4: anode 712 ohm to GND for 5 ms then back to Vcc, must stay off (V(anode) > 4400 mV). Type 6, flags 0x0D. pins shows T1.",
+  "measurements": [
+    {
+      "label": "Uf",
+      "unit": "V",
+      "firmware_formula": "Uf[mV] = m11 - m8 = V(gate) - V(cathode) at T1 (gate driven via 712 ohm from Vcc, device conducting); shown as an integer mV.",
+      "sim": { "analysis": "tran", "expr": "V(g) - V(k) at t = 4.9 ms of the T1-T4 PWL sequence; SCR recognised only if V(a)@4.9m < 4.4 and V(a)@9.9m < V(a)@4.9m + 0.15 and V(a)@14.9m < 3.0 and V(a)@24.9m > 4.4" },
+      "tolerance": { "rel": null, "abs": 0.15 },
+      "modelable": "poor",
+      "notes": "Uf is the gate-cathode voltage at ~5.8 mA of gate drive, NOT V_GT (no trigger search) and NOT the on-state drop V_T (that is stored at +0x14 and not displayed). Typically 0.6-0.9 V (~V_BE of the internal NPN). Holding-current ceiling: the part must stay latched at I_A ~ 5.5 mA with the gate open, so I_H must be below ~5.5 mA; standard SCRs (I_H 10-50 mA) are not recognised, sensitive-gate parts (2N5060, MCR100, BT169) are. SPICE has no native thyristor; two-BJT subcircuits give Uf roughly but latch/hold pass-fail is the least trustworthy part. The 0.15 V window is a default, not physics."
+    }
+  ],
+  "spice_bench": "VCC vcc 0 4.94 | VQA qa 0 PWL(0 4.94 15m 4.94 15.001m 0 20m 0 20.001m 4.94) | RQ qa a 712 | VGA ga 0 PWL(0 4.94 5m 4.94 5.001m 0) | SG ga gx ctl 0 SWOPEN | VCTL ctl 0 PWL(0 1 10m 1 10.001m 0) | RG gx g 712 | X1 a g k <SCR subckt> | RK k 0 18.3 | .model SWOPEN SW(RON=1 ROFF=1G VT=0.5 VH=0.1) | .tran 10u 25m => Uf = V(g)-V(k) @4.9m",
+  "unresolved": [
+    "I_H and I_GT behaviour depends on the beta product and R_GK of the subcircuit; generic models are rarely fitted at mA-level holding currents.",
+    "Real GPIO output resistance (18.3 ohm assumed for the cathode pin).",
+    "Permutation gating at the top of FUN_08008534: which permutation's result survives.",
+    "No hardware anchor: no SCR reading captured yet."
+  ]
+}

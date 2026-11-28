@@ -1,0 +1,9 @@
+# Local virtualenv / test scratch
+.venv/
+__pycache__/
+.pytest_cache/
+_*.py
+_*.json
+_*.txt
+_*.png
+_bench_out/

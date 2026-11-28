@@ -1,0 +1,47 @@
+{
+  "type": "Transistor(NPN)",
+  "aliases": ["npn"],
+  "source_doc": "test-bench-bjt.md",
+  "status": "validated",
+  "rail_v": 4.94,
+  "pins": {
+    "base": { "to_rail": "vcc", "via_ohm": 470000 },
+    "collector": { "to_rail": "vcc", "via_ohm": 712 },
+    "emitter": { "to_rail": "gnd", "via_ohm": 0 }
+  },
+  "bias": "Common-emitter: base fed from Vcc through 470k (Ib ~ 9 uA), collector through 712 ohm, emitter direct to GND. Healthy part lands at Ic ~ 2 mA, Vce ~ 3.5 V.",
+  "measurements": [
+    {
+      "label": "hFE",
+      "unit": "",
+      "firmware_formula": "hFE*100 = 66011 * (Vcc - Vc) / (Vcc - Vb); 66011 = 100*470000/712",
+      "sim": { "analysis": "op", "expr": "(rail - V(c)) * 470000 / (712 * (rail - V(b)))" },
+      "tolerance": { "rel": 0.25, "abs": null },
+      "modelable": "good",
+      "notes": "A simple SPICE model represents gain as a constant BF and does not fall off at low Ic; keep the window wide. Firmware stores hFE*100."
+    },
+    {
+      "label": "Ube",
+      "unit": "V",
+      "firmware_formula": "Vbe = V(b) - V(e), in mV",
+      "sim": { "analysis": "op", "expr": "V(b) - V(e)" },
+      "tolerance": { "rel": null, "abs": 0.05 },
+      "modelable": "good",
+      "notes": "Firmware labels it Ube (U = voltage). ~0.65 V for silicon at ~2 mA."
+    },
+    {
+      "label": "Ie",
+      "unit": "A",
+      "firmware_formula": "Ie[uA] = 10000 * (Vcc - Vc) / 7120  (really the collector current)",
+      "sim": { "analysis": "op", "expr": "(rail - V(c)) / 712" },
+      "tolerance": { "rel": 0.2, "abs": null },
+      "modelable": "good",
+      "notes": "Labelled Ie but is Ic. Set by Ib*beta, so it tracks hFE."
+    }
+  ],
+  "spice_bench": "VCC vcc 0 4.94 | RC vcc c 712 | RB vcc b 470k | Q1 c b e <model> | REP e 0 25 | .op  => hFE=(4.94-V(c))*470k/(712*(4.94-V(b))), Ube=V(b)-V(e), Ie=(4.94-V(c))/712",
+  "unresolved": [
+    "Exact rail (self-test sets Vcc = 2*ADC(ch0); divider resistors not in firmware).",
+    "Emitter pin output resistance (~18-32 ohm); shifts Ib by ~1%."
+  ]
+}

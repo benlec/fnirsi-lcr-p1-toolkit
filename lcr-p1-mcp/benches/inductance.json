@@ -1,0 +1,40 @@
+{
+  "type": "Inductor",
+  "aliases": ["inductor", "inductance"],
+  "source_doc": "test-bench-passives.md",
+  "status": "from-code",
+  "rail_v": 4.94,
+  "pins": {
+    "a": { "to_rail": "vcc", "via_ohm": 0 },
+    "b": { "to_rail": "gnd", "via_ohm": 712 }
+  },
+  "bias": "Runs only after exactly one low-range resistor with R <= 2100.0 ohm was found (FUN_08004A30). A direct to Vcc (32 ohm port) steps on as TIM3 (48 MHz) starts; B to GND through R_L 712 ohm if R > 43.3 ohm, else B direct to GND (32 ohm). The comparator on B trips when I*R_s = 1.235 V. pins shows the R > 43.3 ohm wiring.",
+  "measurements": [
+    {
+      "label": "L",
+      "unit": "H",
+      "firmware_formula": "R_s = 7120 (R_L) or 320 (direct), R_tot = R + R_s + 320 (0.1 ohm); ticks = latched_count - 58 (reject < 142, > 6000 with R_L / > 9000 direct, overflows > 9521); U_f = (int)(Vcc*R_s/R_tot) mV; t_ns = ticks*20.8333 - Tab(ticks) (RAM tables: 45 points direct, 56 points R_L); L = (t_ns/1000)*R_tot/(-ln(1 - 1235/U_f)) in 0.1 uH. Shown L/10 uH, or L/10000 mH when L > 10009.",
+      "sim": { "analysis": "tran", "expr": "t_trip = WHEN V(b)=1.235 RISE=1; ticks = t_trip*48e6 + 58; then the firmware formula. Compare raw t_trip with ticks*20.833 ns before the table correction" },
+      "tolerance": { "rel": 0.2, "abs": null },
+      "modelable": "good",
+      "notes": "Reader label is 'L' (screen 'value:'). Nominal L plus its DC resistance is enough; no device model. The table correction Tab(ticks) is empirical (absorbs comparator and interrupt latency), so the sim should be compared on raw trip time. The inductor screen is shown only if 301 <= L < 20000 and R < 25.0 ohm, or L >= 20000, or 0 < L < 301 and R < 5.0 ohm (L in 0.1 uH); otherwise the part is shown as a resistor. The 20 % window is a default, not physics."
+    },
+    {
+      "label": "R",
+      "unit": "ohm",
+      "firmware_formula": "Taken from the Resistance low-range measurement (see resistance.json): R = (7120*(U_A1-U_B1)/(Vcc-U_A1) + 7120*(U_A2-U_B2)/U_B2)/2 in 0.1 ohm.",
+      "sim": { "analysis": "op", "expr": "DC resistance of the inductor model, via the resistance.json low-range bench" },
+      "tolerance": { "rel": 0.1, "abs": 0.5 },
+      "modelable": "good",
+      "notes": "The inductor screen shows R next to L. At these low resistances 1 ADC mV is a large fraction of the value, hence the abs term. Window is a default, not physics."
+    }
+  ],
+  "spice_bench": "VCC vcc 0 4.94 | RP vcc a 32 | LDUT a x <L> | RDUT x b <R_dc> | RS b 0 712 (R > 43.3 ohm) or 32 | .ic I(LDUT)=0 | .tran with .meas t_trip WHEN V(b)=1.235 RISE=1 => ticks = t_trip*48e6 + 58 -> firmware formula",
+  "unresolved": [
+    "Comparator hardware threshold (firmware assumes 1235 mV).",
+    "The RAM correction tables (x at 0x20000060/0x20000330, y at 0x200001C8/0x200004F0) are not reproduced in the docs; the R_L x-table is not monotonic but is binary-searched.",
+    "That FUN_0800b560 is ln is inferred from its domain check and the formula's form (low risk).",
+    "Exact reader label of the R field on the inductor screen ('R' assumed; the reader also knows 'R_value').",
+    "Actual PCB resistor values and timer clock (TIM3 = 48 MHz assumed from APB = HCLK)."
+  ]
+}

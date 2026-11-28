@@ -1,0 +1,12 @@
+# Persisted measurement history cache (user data, not versioned)
+lcr_history.json
+.lcr_history_*.tmp
+
+# Local virtualenv / demo / test scratch
+.venv/
+_demo/
+__pycache__/
+.pytest_cache/
+_*.py
+_*.json
+_*.txt

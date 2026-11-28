@@ -1,0 +1,31 @@
+{
+  "type": "Voltage Regulator Diode",
+  "aliases": ["zener", "voltage regulator"],
+  "source_doc": "test-bench-diodes.md",
+  "status": "blocked",
+  "rail_v": 4.94,
+  "pins": {
+    "cathode": { "to_rail": "boost", "via_ohm": null },
+    "anode": { "to_rail": "gnd", "via_ohm": 0 }
+  },
+  "bias": "Zener mode (key 0x2B) turns on a boost via GPIO PF6 (open-circuit > 33 V); the K-A-A socket puts the cathode on the boost through an unknown series limiter, anode to ground. FUN_08004790 reads node K once through a 10:1 divider on ADC ch2 (PA2). The firmware never sets or measures the Zener current. rail_v is the ADC full scale, not the bias source.",
+  "measurements": [
+    {
+      "label": "Vext",
+      "unit": "V",
+      "firmware_formula": "U2[mV] = ADC ch2 (PA2), sample code 12, N = 10, avg*Vcc>>12; Vext[mV] = 10 * U2 (no calibration term). 101 <= Vext <= 999 mV -> '+/- Reverse Insertion !'; Vext > 33000 or < 101 -> no component. Shown Vext/1000 V, 2 decimals truncated (12 mV per ADC LSB).",
+      "sim": { "analysis": "op", "expr": "10 * V(t)  (t = 10:1 divider tap on node K; boost voltage, series limiter and divider values UNRESOLVED)" },
+      "tolerance": { "rel": 0.05, "abs": null },
+      "modelable": "blocked",
+      "notes": "Blocked: the firmware does not expose the Zener test current, so the bench cannot place the knee. I_Z = (V_boost,loaded - Vz)/R_series minus the divider current, all set by hardware. Anchors (1N4733A 5.24 V, a 24 V part 24.26 V) are inside part tolerance but cannot back out I_Z. The 5 % window mirrors typical Zener tolerance and is a default, not physics; it should not be used until the current is known."
+    }
+  ],
+  "spice_bench": "VB vb 0 {VBOOST>33} | RSER vb k {RS} | DZ a k <model> | VA a 0 0 | RTOP k t {9*RB} | RBOT t 0 {RB} | .op => Vext = 10*V(t), IZ = -I(VA); VBOOST, RS, RB UNRESOLVED (sweep RS until IZ matches a bench measurement). Reverse insertion: flip DZ, expect 0.101 <= Vext <= 0.999 V.",
+  "unresolved": [
+    "Zener test current I_Z: boost loaded voltage, series limiter / output impedance. Not in firmware; must be measured (e.g. 1 kohm in series with the Zener and a DMM, or open-circuit voltage plus short-circuit current).",
+    "Divider resistor values and tolerance; the firmware ratio is exactly 10 with no calibration.",
+    "Boost circuit behind PF6; open-circuit voltage only bounded as > 33 V, loaded >= 24.3 V at a 24 V Zener's current.",
+    "Whether socket A returns to ground directly or through a sense resistor.",
+    "Inherited: ADC reference (Vcc = 4.94 V assumed)."
+  ]
+}

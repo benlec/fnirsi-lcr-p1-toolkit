@@ -1,0 +1,9 @@
+# Datasheet drop zone — user-supplied PDFs, NOT redistributed (vendor copyright)
+# and NOT shipped with the project. Ignore every datasheet, keep the folder + its docs.
+*.pdf
+*.PDF
+*.txt
+*.md
+# keep this file and a README if one is added
+!.gitignore
+!README.md

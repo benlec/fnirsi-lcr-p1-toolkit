@@ -1,0 +1,60 @@
+{
+  "type": "Tube(N-jEFT)",
+  "aliases": ["jeft", "jfet"],
+  "source_doc": "test-bench-fet-thyristor.md",
+  "status": "from-code",
+  "rail_v": 4.94,
+  "pins": {
+    "gate": { "to_rail": "gnd", "via_ohm": 470000 },
+    "drain": { "to_rail": "vcc", "via_ohm": 0 },
+    "source": { "to_rail": "gnd", "via_ohm": 712 }
+  },
+  "bias": "N-JFET (type 5, flags 0x68), FUN_08004E5C, pin-scan state 1 (normally on). Id/Vg row: drain direct to Vcc, source 712 ohm to GND, gate 470k to GND (self-bias, I_D*712 = -V_GS). V_GS(off) row: same with source 470k to GND (I_D ~ 2-10 uA). Idss row: source direct to GND (18.3 ohm pin), gate 470k to GND, V_DS ~ 4.94 V; square-law projected to V_GS = 0. P-JFET 'Tube(P-JEFT)' (flags 0x58) is the mirror. pins shows the Id/Vg row.",
+  "measurements": [
+    {
+      "label": "Id",
+      "unit": "A",
+      "firmware_formula": "Id[uA] = 10000 * V_S1 / 7120 (= V(source)/712 ohm at self-bias). P-channel: 10000 * (Vcc - V_S1) / 7120.",
+      "sim": { "analysis": "op", "expr": "V(s1) / 712" },
+      "tolerance": { "rel": 0.15, "abs": null },
+      "modelable": "good",
+      "notes": "Shichman-Hodges square law matches the firmware's assumptions. Window is a default, not physics."
+    },
+    {
+      "label": "Vg",
+      "unit": "V",
+      "firmware_formula": "Vg[mV] = V_S1 - V_G1 (= -V_GS at the self-bias point). P-channel: V_G1 - V_S1.",
+      "sim": { "analysis": "op", "expr": "V(s1) - V(g1)" },
+      "tolerance": { "rel": null, "abs": 0.05 },
+      "modelable": "good",
+      "notes": "Magnitude of V_GS at the 712 ohm self-bias point. Window is a default, not physics."
+    },
+    {
+      "label": "Vg(off)",
+      "unit": "V",
+      "firmware_formula": "V_GS(off)[mV] = V(P) - V(A) with source 470k to GND and gate 470k to GND (P-channel: V(A) - V(Q) with source 470k to Vcc, gate 470k to Vcc). Shown as a second row 'Id: 0 uA  Vg: ...' (the 0 is hard-coded).",
+      "sim": { "analysis": "op", "expr": "V(s2) - V(g2)" },
+      "tolerance": { "rel": null, "abs": 0.1 },
+      "modelable": "good",
+      "notes": "This is V_GS at ~4 uA, not the model's VTO: for a square-law part the gap is |VTO|*sqrt(I/Idss), ~50-60 mV at Idss = 5 mA, |VTO| = 2 V. Simulate the actual point, do not compare with VTO. Label 'Vg(off)' is this file's name; on screen and serial it is a second 'Vg' row. Window is a default, not physics."
+    },
+    {
+      "label": "Idss",
+      "unit": "A",
+      "firmware_formula": "V_P = V(source) with source direct to GND; I_meas[uA] = 10000 * V_P / 183 (V_P/18.3 ohm); Idss = FUN_0800A69C(Vgs_off, V_P, I_meas): iterate x *= (1+1/256), I *= (1+2/256) from x = Vgs_off - V_P until x > Vgs_off, i.e. Idss ~ I_meas * (Vgs_off/(Vgs_off - V_P))^2; 0 if I > ~59900 uA or no convergence. Display: <= 1000 uA in uA; above, Idss/10000 'mA'.",
+      "sim": { "analysis": "op", "expr": "(V(s3)/18.3) * (Voff/(Voff - V(s3)))^2 with Voff = V(s2) - V(g2)" },
+      "tolerance": { "rel": 0.25, "abs": null },
+      "modelable": "good",
+      "notes": "Display bug (code only): above 1000 uA the screen divides by 10000 instead of 1000 with unit 'mA', so a real 12.3 mA reads 1.23 mA (10x low); multiply the shown mA value by 10 before comparing. Idss scales directly with the 18.3 ohm pin constant. Real JFETs follow an exponent ~2.0-2.3, which a square-law model will not show. Depletion MOSFETs (flags 0x62/0x52) use this screen with Rds (0.1 ohm units) in the Idss field. Window is a default, not physics."
+    }
+  ],
+  "spice_bench": "VCC vcc 0 4.94 | Id/Vg: J1 vcc g1 s1 <model> ; RS1 s1 0 712 ; RG1 g1 0 470k | Vg(off): J2 vcc g2 s2 <model> ; RS2 s2 0 470k ; RG2 g2 0 470k | Idss: J3 vcc g3 s3 <model> ; RS3 s3 0 18.3 ; RG3 g3 0 470k | .op => Id=V(s1)/712, Vg=V(s1)-V(g1), Voff=V(s2)-V(g2), Idss=(V(s3)/18.3)*(Voff/(Voff-V(s3)))^2. P-channel: mirror (sources toward vcc).",
+  "unresolved": [
+    "Real GPIO output resistance (firmware constant 18.3 ohm); Idss scales directly with it and it depends on the MCU and temperature.",
+    "Gate-diode IS/N must be realistic: the JFET vs depletion-MOSFET decision needs the gate junction to clamp V(gate) below 3911 mV (N) / above 977 mV (P).",
+    "How the reader separates the two 'Id'/'Vg' rows (self-bias and V_GS(off)) on this screen.",
+    "Exact title string as received: the firmware title is 'Tube(N-jEFT)' / 'Tube(P-JEFT)' (sic); the reader may prefix 'Field-Effect'.",
+    "Idss display /10000 bug and depletion-MOSFET-on-JFET-screen behaviour seen in code only, not on hardware.",
+    "No hardware anchor: no JFET reading captured yet."
+  ]
+}

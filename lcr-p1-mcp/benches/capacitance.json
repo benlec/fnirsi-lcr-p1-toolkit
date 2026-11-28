@@ -1,0 +1,49 @@
+{
+  "type": "Capacitance",
+  "aliases": ["capacit"],
+  "source_doc": "test-bench-passives.md",
+  "status": "from-code",
+  "rail_v": 4.94,
+  "pins": {
+    "a": { "to_rail": "vcc", "via_ohm": 470000 },
+    "b": { "to_rail": "gnd", "via_ohm": 0 }
+  },
+  "bias": "Small C (< ~46 uF, FUN_08007FB4): 4.94 V step through 470k into A, B direct to GND, TIM3 at 48 MHz counts until the comparator on A trips at 1.235 V. Large C (FUN_08002928): A held at GND, repeated 10 ms pulses through 712 ohm from Vcc into B, each followed by >= 5 ms hi-Z ADC read, until dU >= 301 mV (max 500 pulses). Runs on pairs (TP3,TP2), (TP3,TP1), (TP2,TP1); best value kept. pins shows the small-C wiring.",
+  "measurements": [
+    {
+      "label": "C",
+      "unit": "F",
+      "firmware_formula": "Small C: N = (overflows<<16)|CNT at trip; exponent -12 (if N > 4294967 then N /= 1000, exponent -9); C = N*680/4800; if C < 1000: k = 4000/(C+180), C = C + k + (k+C)/10 - 68; if 1000 <= C < 4970: C += 70200/(4970-C); pF scale: C -= cal offset[pair] (clamped 0). Large C: C = (pulses+1) * T(dU + droop) in 10 nF units, T = 45-entry u16 table at 0x0800ED58 indexed by (U-300 mV)/25 with interpolation; while C > 100000: C /= 10, exponent++. Value = C * 10^exponent F.",
+      "sim": { "analysis": "tran", "expr": "small C: t_trip = WHEN V(a)=1.235 RISE=1 from 0 V IC; N = t_trip*48e6; then the firmware scaling and corrections. Large C: count 10 ms / 712 ohm pulses (each followed by ~5.05 ms hi-Z) until V(b) >= 0.301 V, then apply table T" },
+      "tolerance": { "rel": 0.2, "abs": null },
+      "modelable": "good",
+      "notes": "Reader label is 'C'. Nominal C (plus ESR and leakage if wanted) is enough; no device model. The 20 % window is a default sized for electrolytic tolerance, not physics; use the part's own tolerance in a profile. Small-C corrections and the large-C table are empirical, so apply them to the simulated time/pulse count, not to the capacitance. The pF calibration offsets come from the device's calibration record and are not in the image (assume 0)."
+    },
+    {
+      "label": "esr",
+      "unit": "ohm",
+      "firmware_formula": "100 cycles x 2 directions of a 6 us pulse via 712 ohm, raw 12-bit counts: S_ref = 1 + sum(U_ref), D = max(0, sum(U_pulse) - S_ref); x = 0.2091*D + 708; E = x*3200/(S_ref + x); ESR = 3.26*E - 360 if E < 193 else 0.4653*E + 128 (negatives clamp to 0); ESR >= 500 -> 0. Units 0.01 ohm; shown as esr/100 ohm only when non-zero (0.01-4.99 ohm).",
+      "sim": { "analysis": "tran", "expr": "C in series with ESR; 4.94 V behind 712 ohm switched on for 6 us into A, far side 32 ohm to GND; sample V(a) between 1 us and 7 us (window UNRESOLVED), counts = V*4096/4.94; reference .op 4.94 V -> 712 -> 32 -> 0 (V ~ 0.21 V); 200 contributions per sum; apply the formulas" },
+      "tolerance": { "rel": 0.5, "abs": 0.05 },
+      "modelable": "fair",
+      "notes": "Only shown when non-zero, which in practice means larger capacitors (hardware example: 680 uF electrolytic showed esr 0.11 ohm); hidden at >= 5 ohm. The affine and piecewise constants are empirical fits and the branches do not join at E = 193 (269 vs 218). The ADC sampling instant inside the 6 us pulse is unknown, so the simulated value can only bracket the reading; the wide window reflects that and is a default, not physics."
+    },
+    {
+      "label": "vloss",
+      "unit": "%",
+      "firmware_formula": "Path 1 (large-C path): vloss = droop*1000/dU in 0.1 % units, droop = dU - dU after (pulses+1) x ~10 ms hold with A grounded and B hi-Z. Path 2 (FUN_08004408, only if path 1 left 0 and 50 <= C <= 5000 in 10 nF units, i.e. 0.5-50 uF): charge via R_L(A) for (C/2)*5 us, release, U_peak; wait C*5 us, U_late; vloss = 250*(dU_peak - dU_late)/dU_peak, stored as u8 (wraps above 255). Shown as vloss/10 %, only when non-zero.",
+      "sim": { "analysis": "tran", "expr": "C parallel R_leak (plus ESR): path 1 = the large-C pulse train then a (n+1)*10 ms hi-Z hold, vloss = 1000*(dU - dU_late)/dU /10 %; path 2 = charge from 0 V via 712 ohm for 2.5 us per 10 nF, hi-Z, V(a) at release and 5 us per 10 nF later, vloss = 250*(dU_peak - dU_late)/dU_peak /10 %" },
+      "tolerance": { "rel": null, "abs": 1.0 },
+      "modelable": "poor",
+      "notes": "Only computed for larger capacitors (path 1 needs the large-C method, path 2 needs 0.5-50 uF) and only shown when non-zero (hardware example: 680 uF electrolytic showed 1.3 %). A nominal SPICE capacitor has no leakage and gives 0, so the result depends entirely on an R_leak the model must supply. Path 2's x250 factor (displayed % = 25 x relative droop) and 8-bit wrap are as the code reads. Each ADC read adds >= 5 ms hi-Z time, which matters for leaky parts. The abs 1.0 % window is a default, not physics."
+    }
+  ],
+  "spice_bench": "Small C: VCC vcc 0 4.94 | RH vcc a 470k | CDUT a b <C> | RP b 0 32 | .ic V(a)=0 | .tran with .meas t_trip WHEN V(a)=1.235 RISE=1 => N = t_trip*48e6 -> firmware scaling. Large C: B driven by a PWL switch (4.94 V behind 712 ohm for 10 ms, then hi-Z ~5.05 ms, repeated), A 32 ohm to GND; count pulses until V(b) >= 0.301 V. ESR: 6 us pulse 4.94 V via 712 ohm into C+ESR, far side 32 ohm to GND. vloss: add R_leak parallel to C.",
+  "unresolved": [
+    "Comparator hardware threshold (firmware assumes 1235 mV) and what the 0x20 written to 0x40002440 selects.",
+    "MCU identity: ADC clock and cycles per sample-time code, needed for the ESR sampling instant within the 6 us pulse.",
+    "Calibration record contents (zero-capacitance offsets at +6..+8) on a real unit.",
+    "Whether the x250 vloss factor in FUN_08004408 and its 8-bit wrap are intended.",
+    "Actual PCB resistor values and ADC reference (Vcc = 4.94 V assumed)."
+  ]
+}

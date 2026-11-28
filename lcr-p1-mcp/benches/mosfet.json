@@ -1,0 +1,62 @@
+{
+  "type": "Tube(N-E-MOS)",
+  "aliases": ["e-mos"],
+  "source_doc": "test-bench-fet-thyristor.md",
+  "status": "from-code",
+  "rail_v": 4.94,
+  "pins": {
+    "gate": { "to_rail": "vcc", "via_ohm": 470000 },
+    "drain": { "to_rail": "vcc", "via_ohm": 712 },
+    "source": { "to_rail": "gnd", "via_ohm": 0 }
+  },
+  "bias": "N-channel enhancement (type 5, flags 0xA2); P-channel 'Tube(P-E-MOS)' (flags 0x92) is the mirror (source direct to Vcc, drain 712 ohm to GND, gate 470k to GND). Rds: gate 470k to Vcc (V_GS ~ 4.9 V), drain 712 ohm to Vcc, source direct to GND, I_D ~ 6.6-6.9 mA; acceptance needs I_D > 4.78 mA. Vt: gate charged from 0 V via 470k until the drain direct pin (digital input) reads logic 0, I_D ~ 4 mA +/- 0.7 mA at V_DS ~ 2 V. Cg: gate-source small-C method, gate 0 -> 1.235 V via 470k, drain floating. Uf: body diode at ~6 mA, gate discharged.",
+  "measurements": [
+    {
+      "label": "Vt",
+      "unit": "V",
+      "firmware_formula": "11 cycles {gate via 712 ohm to GND 10 ms; gate via 470k to Vcc; wait while IDR(drain) = 1; release gate; one ADC conversion of the gate}; Vt[mV] = ((1 + sum(raw 2..11))/10) * Vcc >> 12 (gate referred to GND). P-channel: samples 4096 - raw, i.e. Vt = Vcc - V(G).",
+      "sim": { "analysis": "dc", "expr": "V(g) WHEN V(d)=VIL FALL=1 with VG swept 0..4.94 V, drain 712 ohm to vcc, source 18.3 ohm to GND; run VIL = 1.5, 2.0, 2.5 V to bracket the unresolved input threshold" },
+      "tolerance": { "rel": null, "abs": 0.15 },
+      "modelable": "fair",
+      "notes": "Good for small-signal and logic-level parts (2N7000/BS170 class), fair for power MOSFETs (models fitted at 250 uA/1 mA and at amps, expect 50-150 mV error). Displayed Vt = V_GS + I_D*R_pin (~+70-90 mV with 18.3 ohm), so model the source pin resistance. The 0.15 V window is a default, not physics."
+    },
+    {
+      "label": "Cg",
+      "unit": "F",
+      "firmware_formula": "Capacitance meter FUN_08002D24(gate, source, 0) after discharge; small-C path C[pF] = N*680/4800 then the passives corrections (see capacitance.json). Display reads (u32 @0x20000028) & 0xFFFF: pF if <= 1000, else Cg/1000 nF.",
+      "sim": { "analysis": "tran", "expr": "t_trip = WHEN V(g)=1.235 RISE=1 with gate 470k to 4.94 V from 0 V, source 18.3 ohm to GND, drain floating; N = t_trip*48e6; apply the firmware scaling to N" },
+      "tolerance": { "rel": 0.3, "abs": null },
+      "modelable": "fair",
+      "notes": "Measured with the drain floating and the gate only swinging to 1.235 V, so Cg ~ Cgs + Cgd*Cds/(Cgd+Cds), below datasheet C_iss (usually within 10-20 % on power parts). Needs a VDMOS model with CGS, CGDMAX/CGDMIN and CJO; level-1 is too crude. Display bugs (code only): the 16-bit mask wraps above 65535 pF, and the exponent byte is ignored (1000x off if the nF scale were used, > ~608 nF). The 30 % window is a default, not physics."
+    },
+    {
+      "label": "Rds",
+      "unit": "ohm",
+      "firmware_formula": "Rds[0.1 ohm] = 7120 * (V(D) - V(S)) / (Vcc - V(D)); computed only if V(D) <= V(S) + 250 mV, otherwise flagged IGBT (0x24) and Rds not computed. P-channel: 7120 * (V(S) - V(D)) / V(D).",
+      "sim": { "analysis": "op", "expr": "(V(d) - V(s)) * 712 / (rail - V(d))" },
+      "tolerance": { "rel": 0.3, "abs": 0.5 },
+      "modelable": "good",
+      "notes": "Good only if the model is valid at V_GS ~ 4.9 V and I_D ~ 7 mA (linear region near the knee of logic-level parts); standard 10 V-gate power MOSFET models are often poorly constrained there. Resolution ~0.15 ohm per ADC mV, so Rds < ~1 ohm is mostly quantisation (hence the abs term). A MOSFET with Rds > ~38 ohm at this bias is reported as IGBT. Window is a default, not physics."
+    },
+    {
+      "label": "Uf",
+      "unit": "V",
+      "firmware_formula": "Generic diode test FUN_08003818 on another permutation: anode direct to Vcc, cathode via 712 ohm to GND, Vf = V(anode) - V(cathode) in mV (larger of the two resistor sides); screen shows diode[0].Vf (u16 @0x20000726). mV if <= 1000, else V with 2 decimals.",
+      "sim": { "analysis": "op", "expr": "V(s) - V(d)  (body-diode bench: source 18.3 ohm to 4.94 V, gate 0 V, drain 712 ohm to GND; N-channel)" },
+      "tolerance": { "rel": null, "abs": 0.05 },
+      "modelable": "good",
+      "notes": "Body diode at I_F ~ 6 mA. VDMOS/subcircuit models include it; level-1 models need an explicit D between S and D. The firmware never checks that diode[0] is the D-S body diode, so a gate-protection Zener or another diode could be shown instead. Window is a default, not physics."
+    }
+  ],
+  "spice_bench": "Rds: VCC vcc 0 4.94 | RD vcc d 712 | RG vcc g 470k | M1 d g s s <model> | RS s 0 18.3 | .op => Rds=(V(d)-V(s))*712/(4.94-V(d)). Vt: same but VG g 0 swept .dc 0..4.94 V, .meas V(g) WHEN V(d)=VIL FALL=1. Cg: RG vcc g 470k, RS s 0 18.3, drain floating (1G to GND), .tran .meas WHEN V(g)=1.235 RISE=1. Uf: RA vcc s 18.3 | M1 d 0 s s <model> | RK d 0 712 | .op => Uf=V(s)-V(d). P-channel: mirror.",
+  "unresolved": [
+    "MCU GPIO input thresholds V_IL/V_IH: set the drain current at which Vt is declared (3.5-4.9 mA for N-channel).",
+    "Real GPIO output resistance (firmware JFET constant 18.3 ohm; BJT doc assumed ~25 ohm); it is the source-drop term in Vt and Rds.",
+    "ADC sample capacitance and sampling instant in the Vt loop (floating gate charge sharing, matters for C_iss < ~100 pF).",
+    "Gate state between the large-C pulse and the small-C timing in the Cg measurement.",
+    "Uf pairing: diode[0] is not checked to be the D-S body diode.",
+    "Permutation gating at the top of FUN_08008534 (scratch hFE divides by ~0 for MOSFETs): which permutation's result survives.",
+    "Exact title string as received: the reader joins a 'Field-Effect' prefix with the next string, so the type may arrive as 'Field-Effect Tube(N-E-MOS)'; P-channel title 'Tube(P-E-MOS)' shares this bench. IGBT screens ('Tube-N-(IGBT)', 'Tube-P-(IGBT)') show Cg and Uf but no Rds and are not covered here.",
+    "No hardware anchor: no MOSFET reading captured yet."
+  ]
+}
