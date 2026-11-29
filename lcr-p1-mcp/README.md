@@ -1,8 +1,8 @@
 # lcr-p1-mcp
 
 An MCP server that exposes the measurements of a **FNIRSI LCR-P1** component tester to an agent
-(Kiro). The tester talks over USB serial (CH340, `COM3`) once it runs the patched firmware from
-`../firmware-patcher/`.
+(Kiro). The tester talks over USB serial (CH340 bridge, USB id `1A86:7523`) once it runs the
+patched firmware from `../firmware-patcher/`. The server finds that port by itself.
 
 The server logs every test continuously in the background. The user tests parts at their own pace,
 and the agent reads what is stored. No tool waits or blocks.
@@ -23,15 +23,20 @@ As an MCP server, in `.kiro/settings/mcp.json`:
 ```json
 "lcr-p1": {
   "command": "uv",
-  "args": ["run", "C:\\Users\\bllecoq\\repos\\component-iq\\lcr-p1-mcp\\lcr_mcp_server.py", "--port", "COM3"]
+  "args": ["run", "C:\\path\\to\\fnirsi-lcr-p1-toolkit\\lcr-p1-mcp\\lcr_mcp_server.py"]
 }
 ```
+
+Without `--port`, the server looks for the CH340 by USB id before each connection attempt. Windows
+gives it a different COM number depending on the USB socket, so this avoids a hardcoded port that
+silently reads nothing (for example an Intel AMT `COM3`). `get_status` reports the device actually
+opened in `device`. Add `"--port", "COM9"` only to force a port.
 
 Options:
 
 | Option | Default | Meaning |
 |---|---|---|
-| `--port` | `$LCR_PORT` or `COM3` | Serial port, or a pyserial URL. |
+| `--port` | `$LCR_PORT` or `auto` | `auto` (find the CH340 by USB id), a serial port, or a pyserial URL. |
 | `--baud` | 115200 | Must match the patched firmware. |
 | `--gap` | 0.3 | Seconds of silence that end a screen. |
 | `--history` | 200 | Measurements kept in memory. |
@@ -42,8 +47,8 @@ The port is reopened every second when it disappears (auto power-off also unpowe
 Standalone reader, without MCP (prints one line per measurement, optional CSV in SI units):
 
 ```powershell
-uv run --no-project --with pyserial python lcr_serial.py COM3
-uv run --no-project --with pyserial python lcr_serial.py COM3 --csv mesures.csv --raw
+uv run --no-project --with pyserial python lcr_serial.py
+uv run --no-project --with pyserial python lcr_serial.py COM9 --csv measurements.csv --raw
 ```
 
 ## Tools

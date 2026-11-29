@@ -34,7 +34,7 @@ Quirks You MUST apply:
 - **Pins** follow socket holes, never package order. You MUST NOT treat the pin order (`G 3 S 2 D 1`) as an inconsistency.
 ## Procedure
 ### 1. Obtain the measurement
-- You MUST read the measurement through the `lcr-p1` MCP server. Do NOT read the serial port or `mesures.csv` directly, because the MCP server owns the port and holds the parsed history.
+- You MUST read the measurement through the `lcr-p1` MCP server. Do NOT read the serial port or `measurements.csv` directly, because the MCP server owns the port and holds the parsed history.
 - If `measurement_id` is given, You MUST call `list_measurements` (e.g. `type_filter: "field-effect"`) and select that id.
 - Otherwise You MUST call `show_last_measurement`. If none exists or the latest is not a JFET, ask the user to insert the part and press TEST, then call `show_last_measurement` again (the server logs continuously; no waiting). You SHOULD check `age_s` so the record is the part just tested.
 - You MUST confirm `type` contains `JEFT`/`jEFT`/`JFET` (N or P). If it is anything else (including `Unknown/No Component`, a MOSFET, or a BJT), stop and report the measured type, because this skill judges JFETs only. A **depletion MOSFET** is shown on the same JFET screen; if the user declared a depletion MOSFET, stop.

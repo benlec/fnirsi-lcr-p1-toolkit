@@ -17,6 +17,7 @@ import serial
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
+import lcr_serial  # noqa: E402
 from lcr_serial import ScreenGrouper, decode, format_screen, parse_screen, run_reader  # noqa: E402
 from lcr_mcp_server import LcrMonitor, create_server  # noqa: E402
 
@@ -198,6 +199,43 @@ def test_run_reader_reconnects():
                open_port=open_port)
     assert [format_screen(r) for r in out] == [DIODE_TEXT, NPN_TEXT]
     assert events == ["waiting", "connected", "disconnected", "waiting"]
+
+
+class _PortInfo:
+    def __init__(self, device, vid=None, pid=None):
+        self.device, self.vid, self.pid = device, vid, pid
+
+
+def test_find_port_picks_the_ch340(monkeypatch):
+    from serial.tools import list_ports
+    ports = [_PortInfo("COM3"), _PortInfo("COM7"), _PortInfo("COM9", 0x1A86, 0x7523),
+             _PortInfo("COM12", 0x0403, 0x6001)]
+    monkeypatch.setattr(list_ports, "comports", lambda: ports)
+    assert lcr_serial.find_port() == "COM9"
+    monkeypatch.setattr(list_ports, "comports", lambda: ports[:2])
+    assert lcr_serial.find_port() is None
+
+
+def test_run_reader_auto_follows_the_ch340(monkeypatch):
+    """port='auto': no CH340 -> waiting; once it appears, its device is opened and reported."""
+    stop = threading.Event()
+    found = iter([None, "COM9"])
+    monkeypatch.setattr(lcr_serial, "find_port", lambda: next(found, None))
+    opened, events, devices, out = [], [], [], []
+
+    def fake_open(device, baud, timeout):
+        opened.append(device)
+        stop.set()
+        return FakePort([wire(DIODE)])
+
+    monkeypatch.setattr(serial, "serial_for_url", fake_open)
+    monkeypatch.setattr(lcr_serial.time, "sleep", lambda s: None)
+    stop_wait = stop.wait
+    monkeypatch.setattr(stop, "wait", lambda t=None: stop_wait(0))
+    run_reader("auto", out.append, gap=0.1, on_status=lambda e, d="": events.append(e),
+               stop=stop, on_port=devices.append)
+    assert opened == ["COM9"] and devices == ["COM9"]
+    assert events[:2] == ["waiting", "connected"]
 
 
 def test_run_reader_loop_url():

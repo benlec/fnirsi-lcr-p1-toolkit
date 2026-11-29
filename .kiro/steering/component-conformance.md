@@ -33,7 +33,7 @@ Skills, not a repo-root `agent-sops/` folder: Kiro does not load `agent-sops/` o
 procedure Kiro can find on its own MUST be a skill (`.kiro/skills/<name>/SKILL.md`, `name` matching the
 folder, a `description` that triggers loading).
 
-A measurement is read through the `lcr-p1` MCP server, never from the serial port or `mesures.csv`.
+A measurement is read through the `lcr-p1` MCP server, never from the serial port or `measurements.csv`.
 
 ## Why SPICE was tried and abandoned
 
@@ -55,7 +55,20 @@ real specimen at the tester's bias*, which SPICE does not know. ngspice and PySp
 - Datasheets are NOT shipped with the project and are NOT committed. The folder `datasheets/` is a
   user-supplied drop zone (the earlier auto-scraped folder was renamed `datasheets-external/`, which
   is out of scope — do not use or ship it).
-- When a datasheet is missing, the skill: (1) web-searches the official manufacturer URL and shows it,
+- **First source: the `datasheets` MCP server (datasheets.md, `https://api.datasheets.md/mcp`).**
+  Before looking for a PDF or searching the web, call `search_component` (public + private library)
+  to get the component uuid, then `get_unified_datasheet(component_uuid=...)` for the spec rows
+  (min/typ/max with their source excerpt) or `get_pdf_datasheet(component_uuid=...)` for the PDF link.
+  `get_unified_datasheet(part_number=...)` often misses an exact reference, so search first. The
+  rows are BETA LLM output: take test conditions from the row's `source` excerpt or the PDF. Equivalent
+  REST: `GET https://api.datasheets.md/api/v1/public/components/?part_number=<exact>`. If that server
+  is not connected (its tools are missing, or a call fails with an access error such as 401),
+  tell the user before falling back: for best results the agent needs datasheets.md; add
+  `"datasheets": { "url": "https://api.datasheets.md/mcp" }` to `.kiro/settings/mcp.json`, connect it
+  and log in. Never fall back silently; mention it once per conversation, and say in the verdict
+  that datasheets.md was not used.
+- Then a local PDF in `datasheets/`.
+- When a datasheet is still missing, the skill: (1) web-searches the official manufacturer URL and shows it,
   (2) asks the user to download it themselves and drop it into `datasheets/`. Automated download is
   blocked by anti-bot protection (SourceForge 403, Mouser "access denied", manufacturer CDNs block
   the fetch tool), so never rely on downloading a datasheet or a PDF directly.
@@ -100,7 +113,7 @@ When to show a card:
 ## Recording the declared part number
 
 The tester only reports a generic type ("Transistor(NPN)"); it cannot know the exact part. Whenever
-the user states what they believe a measured component is ("voilà un 2N5089"), the agent MUST call
+the user states what they believe a measured component is ("this is a 2N5089"), the agent MUST call
 the `lcr-p1` tool `set_part_number` to attach that reference (and an optional note) to the
 measurement. It is a **claim to be verified**, not trusted: record it, then confront it with the
 checks. The reference is persisted with the measurement (see the persistence note below), so the

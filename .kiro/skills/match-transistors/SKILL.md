@@ -30,7 +30,7 @@ Scope: bipolar transistors (NPN or PNP). All specimens in one run must be the sa
 - You MUST confirm `match_by`: for a fuzz or general sorting suggest `hfe`; for a differential/long-tailed pair suggest `vbe`. You MAY note that hFE and Vbe are independent, so matching one does not match the other.
 
 ### 2. Collect the batch
-- You MUST use the `lcr-p1` MCP server. The server logs every test continuously, so the user tests all specimens in order at their own pace and then says they are done; You MUST then call `measure_batch(count)` to read the last N records at once. Do NOT call a per-measurement tool in a loop, and do NOT read the serial port or `mesures.csv` directly.
+- You MUST use the `lcr-p1` MCP server. The server logs every test continuously, so the user tests all specimens in order at their own pace and then says they are done; You MUST then call `measure_batch(count)` to read the last N records at once. Do NOT call a per-measurement tool in a loop, and do NOT read the serial port or `measurements.csv` directly.
 - You MUST NOT draw a component card during collection, because a card per part slows the batch and clutters the output.
 - You MUST verify every specimen has the same `type` (all NPN or all PNP). Flag and exclude any that differ, because a different polarity cannot be in the matched group.
 - An `Unknown/No Component` reading is a bad contact: ask the user to reseat and retest, and do NOT count it as a specimen.

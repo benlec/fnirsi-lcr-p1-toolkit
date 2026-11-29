@@ -56,7 +56,7 @@ Quirks You MUST apply:
 
 ### 1. Obtain the measurement
 
-- You MUST read the measurement through the `lcr-p1` MCP server. Do NOT read the serial port or `mesures.csv` directly, because the MCP server owns the port and holds the parsed history.
+- You MUST read the measurement through the `lcr-p1` MCP server. Do NOT read the serial port or `measurements.csv` directly, because the MCP server owns the port and holds the parsed history.
 - If `measurement_id` is given, You MUST call `list_measurements` (e.g. `type_filter: "diode"`) and select that id. Note the filter also matches `Voltage Regulator Diode` (Zener) and two-diode screens; check the type of the selected record.
 - Otherwise You MUST call `show_last_measurement`. If none exists or the latest is not a diode, ask the user to insert the part (two legs in two different holes) and press TEST, then call `show_last_measurement` again (the server logs continuously; no waiting). You SHOULD check `age_s` so the record is the part just tested.
 - You MUST confirm `type` is exactly a single-diode screen (`Diode`). If it is a Zener / `Voltage Regulator Diode`, stop and say this skill does not judge Zeners (different screen, Vext, unknown test current). If it is a two-diode screen, an `Unknown/No Component`, or any other type, stop and report the measured type.

@@ -25,7 +25,7 @@ If `part_number` is missing, You MUST ask for it before doing anything else.
 ## Procedure
 
 ### 1. Obtain the measurement
-- You MUST read the measurement through the `lcr-p1` MCP server. Do NOT read the serial port or `mesures.csv` directly, because the MCP server owns the port and holds the parsed history.
+- You MUST read the measurement through the `lcr-p1` MCP server. Do NOT read the serial port or `measurements.csv` directly, because the MCP server owns the port and holds the parsed history.
 - If `measurement_id` is given, You MUST call `list_measurements` and select that id.
 - Otherwise You MUST call `show_last_measurement`. If none exists or the latest is not a transistor, ask the user to insert the part and press TEST, then call `show_last_measurement` again (the server logs continuously; no waiting). You SHOULD check `age_s` so the record is the part just tested, not a previous one.
 - You MUST confirm `type` is `Transistor(NPN)` or `Transistor(PNP)`. If it is anything else (including `Unknown/No Component`), stop and report the measured type, because this skill judges BJTs only.

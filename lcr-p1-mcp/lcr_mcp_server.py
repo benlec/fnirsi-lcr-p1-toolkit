@@ -8,7 +8,8 @@ A background thread reads the tester with lcr_serial.run_reader (same parsing an
 reconnect logic as the CLI reader) and keeps the last measurements in memory.
 stdout carries the MCP traffic, so every log goes to stderr.
 
-    uv run lcr_mcp_server.py --port COM3
+    uv run lcr_mcp_server.py               (finds the tester's CH340 by USB id)
+    uv run lcr_mcp_server.py --port COM9   (forces a port)
 """
 import argparse
 import logging
@@ -21,7 +22,7 @@ from datetime import datetime
 from typing import Any, Optional
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from lcr_serial import format_screen, run_reader  # noqa: E402
+from lcr_serial import AUTO_PORT, format_screen, run_reader  # noqa: E402
 import lcr_draw  # noqa: E402
 import lcr_interpret  # noqa: E402
 import lcr_store  # noqa: E402
@@ -42,6 +43,7 @@ class LcrMonitor:
 
     def __init__(self, port, baud=115200, gap=0.3, history=200, open_port=None, history_path=None):
         self.port, self.baud, self.gap, self.history = port, baud, gap, history
+        self.device = None          # device actually opened (e.g. COM9 when port is "auto")
         self._open_port = open_port
         self.history_path = history_path
         self._items = deque(maxlen=history)
@@ -76,7 +78,8 @@ class LcrMonitor:
         while not self._stop.is_set():
             try:
                 run_reader(self.port, self.add, baud=self.baud, gap=self.gap,
-                           on_status=self._set_state, stop=self._stop, open_port=self._open_port)
+                           on_status=self._set_state, stop=self._stop, open_port=self._open_port,
+                           on_port=self._set_device)
             except Exception as e:  # keep serving even if something unexpected breaks
                 log.exception("reader crashed, restarting in 1 s")
                 self._set_state("disconnected", f"reader error: {e!r}")
@@ -89,7 +92,11 @@ class LcrMonitor:
             if changed:
                 self.state_since = _now()
         if changed:
-            log.info("%s: %s%s", self.port, event, f" ({detail})" if detail else "")
+            log.info("%s: %s%s", self.device or self.port, event, f" ({detail})" if detail else "")
+
+    def _set_device(self, device):
+        with self._cond:
+            self.device = device
 
     # --- store -------------------------------------------------------------
     def add(self, result):
@@ -210,6 +217,7 @@ class LcrMonitor:
             last = self._items[-1] if self._items else None
             return {
                 "port": self.port,
+                "device": self.device,
                 "connected": self.state == "connected",
                 "state": self.state,
                 "state_detail": self.state_detail,
@@ -294,7 +302,8 @@ def create_server(monitor):
     def get_status() -> dict[str, Any]:
         """Report the reader state.
 
-        Returns the serial port, `connected` (true while the port is open), `state`
+        Returns the configured serial port (`auto` = found by the CH340's USB id), `device`
+        (the port actually opened, e.g. COM9, or null before the first connection), `connected` (true while the port is open), `state`
         (starting, waiting = port missing or busy, connected, disconnected), `state_detail`
         (last error, e.g. access denied when another program holds the port), the number of
         stored measurements, and the id and time of the last one. The tester's auto power-off
@@ -458,8 +467,9 @@ def create_server(monitor):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--port", default=os.environ.get("LCR_PORT", "COM3"),
-                    help="serial port or pyserial URL (default: $LCR_PORT or COM3)")
+    ap.add_argument("--port", default=os.environ.get("LCR_PORT", AUTO_PORT),
+                    help="serial port, pyserial URL, or 'auto' to find the tester's CH340 by USB id "
+                         "(default: $LCR_PORT or auto)")
     ap.add_argument("--baud", type=int, default=115200)
     ap.add_argument("--gap", type=float, default=0.3, help="seconds of silence that end a screen")
     ap.add_argument("--history", type=int, default=200, help="number of measurements kept in memory")

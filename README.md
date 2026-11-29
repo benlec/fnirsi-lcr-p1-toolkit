@@ -23,8 +23,14 @@ Agent: Reading: Vf 277 mV, reverse leakage 809 nA shown (~8 µA real), Cap 5 pF.
        Limitation: a single low-bias reading flags a mismatch; it can't prove authenticity.
 ```
 
-(Photos below: a component-card SVG, and a measured point overlaid on the datasheet's hFE-vs-Ic
-curve — add a screenshot here before publishing.)
+The agent shows the measurement as a component card (here an MPF4393 N-channel JFET):
+
+![Component card for an MPF4393 N-channel JFET, shown in the Kiro chat](img/show_measurement.png)
+
+For a JFET or BJT it also plots the measured point on the manufacturer's curve from the datasheet
+(here the MPF4393 Idss reading on the datasheet's Figure 10, red cross):
+
+![MPF4393 conformance table and the measured point plotted on the datasheet curve](img/measurement_plot.png)
 
 ## The three blocks
 
@@ -32,15 +38,59 @@ curve — add a screenshot here before publishing.)
 |---|---|---|
 | [`firmware-patcher/`](firmware-patcher/README.md) | Patches an official LCR-P1 firmware so the meter streams every value it draws on its LCD over USB-C serial. Stock firmware sends nothing. | `firmware-patcher/README.md` |
 | [`lcr-p1-mcp/`](lcr-p1-mcp/README.md) | Reads that serial stream and exposes it as an MCP server: live measurements, interpretation, plausibility flags, persisted history, component-card SVGs. | `lcr-p1-mcp/README.md` + `lcr-p1-mcp/docs/test-bench-*.md` |
-| [`datasheet-explorer/`](datasheet-explorer/README.md) | Turns a datasheet PDF curve back into calibrated (x, y) data, so a measurement can be placed on the manufacturer's curve ("carnet de santé"). Vector PDFs only. | `datasheet-explorer/README.md` + `datasheet-explorer/docs/` |
+| [`datasheet-explorer/`](datasheet-explorer/README.md) | Turns a datasheet PDF curve back into calibrated (x, y) data, so a measurement can be plotted on the manufacturer's curve. Vector PDFs only. | `datasheet-explorer/README.md` + `datasheet-explorer/docs/` |
 
 Plus [`datasheets/`](datasheets/) — a drop zone for datasheet PDFs you supply (git-ignored, not
 shipped: vendor copyright), and [`.kiro/`](.kiro/) — the Kiro agent, steering and skills (below).
 
+## Prerequisites
+
+- **Windows** (the flashing tool `BootTool.exe` is Windows-only), an **FNIRSI LCR-P1** and a USB-C
+  data cable.
+- **[uv](https://docs.astral.sh/uv/)**. It installs Python and every dependency on first run; nothing
+  else to install, no pip, no venv:
+  ```powershell
+  winget install --id astral-sh.uv -e
+  ```
+  Then **restart Kiro** (or your MCP client) so it sees the new `PATH`. Until then the MCP servers
+  fail with "uv not found". The first start of each server takes a minute while uv downloads its
+  dependencies.
+- A free **[datasheets.md](https://datasheets.md)** account, for datasheet values (the agent's first
+  source). You log in from the MCP client the first time it connects (OAuth).
+
+## Setup
+
+1. Flash the patched firmware: see [`firmware-patcher/README.md`](firmware-patcher/README.md).
+2. Create `.kiro/settings/mcp.json` (git-ignored, so a fresh clone has none). Use absolute paths to
+   your clone. You do not need to set the COM port: the `lcr-p1` server finds the tester's CH340
+   (USB id `1A86:7523`) on its own:
+   ```json
+   {
+     "mcpServers": {
+       "lcr-p1": {
+         "command": "uv",
+         "args": ["run", "C:\\path\\to\\fnirsi-lcr-p1-toolkit\\lcr-p1-mcp\\lcr_mcp_server.py"]
+       },
+       "datasheet-explorer": {
+         "command": "uv",
+         "args": ["run", "C:\\path\\to\\fnirsi-lcr-p1-toolkit\\datasheet-explorer\\datasheet_mcp_server.py"]
+       },
+       "datasheets": {
+         "url": "https://api.datasheets.md/mcp"
+       }
+     }
+   }
+   ```
+   To force a port (for example with two CH340 adapters plugged in), add `"--port", "COMx"` to the
+   `lcr-p1` args; Device Manager lists it as "USB-SERIAL CH340 (COMx)" under *Ports (COM & LPT)*.
+   If Kiro still cannot find `uv`, replace `"uv"` with its full path (`(Get-Command uv).Source`).
+3. In Kiro, check that the three servers are connected in the MCP panel, then select the
+   `component-iq` agent.
+
 ## How a conformance check flows
 
-1. Connect the LCR-P1 to the computer over USB-C (it appears as the CH340 serial port, typically
-   COM3 on Windows). Place a part in the tester and press TEST. The **patched firmware** then streams
+1. Connect the LCR-P1 to the computer over USB-C (it appears as a CH340 serial port, which the
+   server detects automatically). Place a part in the tester and press TEST. The **patched firmware** then streams
    the reading over that serial port.
 2. The **`lcr-p1` MCP server** parses it into a measurement (with quirks handled: Idss ÷10, the
    hard-coded JFET pinch-off zero, the diode Ir ÷10, the "Cap" artefact).
@@ -54,24 +104,22 @@ shipped: vendor copyright), and [`.kiro/`](.kiro/) — the Kiro agent, steering 
    number check.
 
 ## Example prompts
+You talk to the agent in plain language. It reads measurements live from the `lcr-p1` MCP; you test
+at your own pace and tell it when a reading is ready.
 
-You talk to the agent in plain language (French or English). It reads measurements live from the
-`lcr-p1` MCP; you test at your own pace and tell it when a reading is ready.
-
-- **Show a reading** — *"affiche-moi la dernière mesure"* / *"montre-moi la mesure 11"*. It shows the
+- **Show a reading** - *"show me the latest measurement"* / *"show me measurement 11"*. It shows the
   component card and stops; it does **not** auto-run a conformance check.
-- **List recent readings** — *"affiche-moi les dernières mesures"*. A table, not a card each.
-- **Declare a part, then check it** — *"je viens de tester un 2N5089, c'est un vrai ?"* /
-  *"vérifie la conformité"*. It records the declared part number, reads the datasheet, and judges;
+- **List recent readings** - *"show me the latest measurements"*. A table, not a card each.
+- **Declare a part, then check it** - *"I just tested a 2N5089, is it genuine?"* /
+  *"check conformance"*. It records the declared part number, reads the datasheet, and judges;
   for a BJT/JFET it overlays your point on the datasheet curve.
-- **Germanium fake screening** — *"ce 1N34A est-il un vrai germanium ou un fake ?"*. It uses Vf and
+- **Germanium fake screening** - *"is this 1N34A real germanium or a fake?"*. It uses Vf and
   the reverse leakage (the decisive tell: real germanium leaks in µA, a fake barely leaks).
-- **A reading the tester mis-detected** — if the LCR-P1 reports something implausible (e.g. an IC
+- **A reading the tester mis-detected** - if the LCR-P1 reports something implausible (e.g. an IC
   read as a JFET), the agent flags that the detection is out of the tester's domain rather than
   judging it.
 
-The agent never waits on hardware: ask, test, then say *"c'est prêt"* / *"j'ai testé"*.
-
+The agent never waits on hardware: ask, test, then say *"it's ready"* / *"I've tested it"*.
 ## The Kiro agent, steering and skills (`.kiro/`)
 
 - **Agent** `agents/component-iq.md` — the conversational assistant; routes to the right tools/skills.

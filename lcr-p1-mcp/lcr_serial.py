@@ -12,8 +12,8 @@ With --csv, each result is appended as one row. Field columns hold SI values
 (V, A, F, ohm, H, %), so they can be used directly in a spreadsheet.
 
 Usage:
-    uv run --no-project --with pyserial python lcr_serial.py COM3
-    uv run --no-project --with pyserial python lcr_serial.py COM3 --csv mesures.csv --raw
+    uv run --no-project --with pyserial python lcr_serial.py            (finds the CH340 itself)
+    uv run --no-project --with pyserial python lcr_serial.py COM9 --csv measurements.csv --raw
 """
 import argparse
 import csv
@@ -227,8 +227,23 @@ class ScreenGrouper:
         self.buf = b""
 
 
+# The tester's USB-serial bridge is a WCH CH340 (VID 1A86, PID 7523). The COM number Windows
+# gives it changes with the USB socket, so "auto" finds it by its USB ids instead.
+AUTO_PORT = "auto"
+CH340_IDS = {(0x1A86, 0x7523)}
+
+
+def find_port():
+    """Return the device name of the first connected CH340 (e.g. 'COM9'), or None."""
+    from serial.tools import list_ports
+    for p in sorted(list_ports.comports(), key=lambda p: p.device):
+        if (p.vid, p.pid) in CH340_IDS:
+            return p.device
+    return None
+
+
 def run_reader(port, on_screen, baud=115200, gap=0.3, on_raw=None, on_status=None, stop=None,
-               open_port=None):
+               open_port=None, on_port=None):
     """Read `port` and call on_screen(result) for each parsed screen.
 
     The tester's auto power-off also unpowers the CH340, so the port vanishes and
@@ -237,12 +252,24 @@ def run_reader(port, on_screen, baud=115200, gap=0.3, on_raw=None, on_status=Non
     Runs until `stop` (a threading.Event) is set, or forever if stop is None.
     open_port() returns an open pyserial-like object; the default opens `port` with
     serial.serial_for_url, so URLs such as loop:// also work.
+    port="auto" looks for the CH340 by USB id before each open attempt, so the reader
+    follows the tester to another COM number when it is replugged; on_port(device) is
+    called with the device actually opened.
     """
     import serial
 
     if open_port is None:
         def open_port():
-            return serial.serial_for_url(port, baud, timeout=0.05)
+            device = port
+            if port == AUTO_PORT:
+                device = find_port()
+                if device is None:
+                    raise serial.SerialException(
+                        "no CH340 (USB 1A86:7523) found: tester off or unplugged?")
+            ser = serial.serial_for_url(device, baud, timeout=0.05)
+            if on_port:
+                on_port(device)
+            return ser
     status = on_status or (lambda event, detail="": None)
     stopped = stop.is_set if stop else (lambda: False)
     grouper = ScreenGrouper(gap, on_screen, on_raw)
@@ -275,7 +302,8 @@ def run_reader(port, on_screen, baud=115200, gap=0.3, on_raw=None, on_status=Non
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("port", help="serial port, e.g. COM3")
+    ap.add_argument("port", nargs="?", default=AUTO_PORT,
+                    help="serial port, e.g. COM9; default 'auto' finds the tester's CH340 by USB id")
     ap.add_argument("--baud", type=int, default=115200)
     ap.add_argument("--gap", type=float, default=0.3, help="seconds of silence that end a screen")
     ap.add_argument("--csv", help="append each result to this CSV file")
@@ -302,13 +330,18 @@ def main():
                              *[si.get(label, "") for label in LABELS], text])
             csv_file.flush()
 
-    messages = {
-        "waiting": f"waiting for {args.port}... (Ctrl+C to stop)",
-        "connected": f"listening on {args.port} @ {args.baud} (Ctrl+C to stop)",
-        "disconnected": f"{args.port} disconnected (tester off?)",
-    }
+    current = {"port": args.port}
+
+    def on_port(device):
+        current["port"] = device
 
     def on_status(event, detail=""):
+        p = current["port"]
+        messages = {
+            "waiting": f"waiting for {p}... (Ctrl+C to stop)" + (f" [{detail}]" if detail else ""),
+            "connected": f"listening on {p} @ {args.baud} (Ctrl+C to stop)",
+            "disconnected": f"{p} disconnected (tester off?)",
+        }
         print(messages[event], file=sys.stderr, flush=True)
 
     def on_raw(line):
@@ -317,7 +350,7 @@ def main():
     try:
         # run_reader flushes the last screen on its way out, including on Ctrl+C.
         run_reader(args.port, on_screen, baud=args.baud, gap=args.gap,
-                   on_raw=on_raw if args.raw else None, on_status=on_status)
+                   on_raw=on_raw if args.raw else None, on_status=on_status, on_port=on_port)
     except KeyboardInterrupt:
         pass
 
