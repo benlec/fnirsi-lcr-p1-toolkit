@@ -4,3 +4,7 @@
 
 # Local publishing notes
 /PUBLISHING.md
+
+# Python bytecode
+__pycache__/
+*.pyc
