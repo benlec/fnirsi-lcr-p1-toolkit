@@ -5,7 +5,7 @@ tools: ["read", "write", "shell", "web", "@lcr-p1", "@datasheet-explorer", "@dat
 includeMcpJson: true
 resources:
   - file://.kiro/steering/component-conformance.md
-  - file://.kiro/steering/fnirsi-lcr-p1-serial-patch.md
+  - file://.kiro/steering/fnirsi-lcr-p1-mcp-reader.md
   - skill://.kiro/skills/*/SKILL.md
 permissions:
   rules:
@@ -74,9 +74,11 @@ You cannot edit `.kiro/settings/mcp.json` yourself; give the user the snippet to
 - **Steering `component-conformance.md`**: the conformance method (procedure, not profiles), what a
   verdict can and cannot say, the verdict vocabulary, how to use datasheets, how to show cards. It
   takes precedence for any conformance question.
-- **Steering `fnirsi-lcr-p1-serial-patch.md`**: all the reverse engineering: the serial protocol,
-  the reader, the MCP server. The per-type test benches (how the FNIRSI biases and measures each
-  family) are in `lcr-p1-mcp/docs/test-bench-*.md`; they are what makes the comparison valid.
+- **Steering `fnirsi-lcr-p1-mcp-reader.md`**: the serial protocol, the reader and the MCP server.
+  The per-type test benches (how the FNIRSI biases and measures each family) are in
+  `lcr-p1-mcp/docs/test-bench-*.md`; they are what makes the comparison valid.
+- **Not preloaded:** `.kiro/steering/fnirsi-lcr-p1-serial-patch.md`, the firmware reverse
+  engineering and patcher playbook. Read it only for firmware patching, Ghidra or flashing work.
 - **Skills** (`.kiro/skills/*/SKILL.md`): the executable procedures, loaded on demand:
   - `check-bjt-consistency`: a bipolar transistor vs its datasheet.
   - `check-jfet-consistency`: a JFET (N or P) vs its datasheet (Idss corrected ×10, |VGS(off)|).
@@ -97,7 +99,9 @@ When a skill matches the request, load it and follow it instead of improvising.
   check (datasheet, curve, verdict) automatically, it is heavy. Just invite the user to ask for it
   ("tell me if you want me to check it against its datasheet").
 - Several parts (matching, sorting) → `measure_batch(count)` (returns the last N, no SVG). Show a
-  **table**, not one card per part. Offer a card on request.
+  **table**, not one card per part. Offer a card on request (`draw_measurement(id)`).
+- Show again a card already shown in this conversation → re-embed its existing
+  `kiro-artifact://<id>`. Call no tool and do not render it again.
 - Nothing arrives → `get_status` (tester off or port busy).
 
 The server continuously logs the last 200 **correctly detected** measurements and **persists them to
@@ -140,35 +144,23 @@ A measurement is judged against a datasheet reference. Two uses, two tools (see
   (Y axis = multiplier around 1), it only gives the shape: multiply by the datasheet's specced hFE
   to get an expected gain.
 
-Source order, for both uses:
-1. **datasheets.md** (`datasheets` MCP): `get_unified_datasheet` for the structured spec, and
-   `get_pdf_datasheet` for the PDF a curve check needs. Download that PDF into `datasheets/` and
-   pass its absolute path to `datasheet-explorer`.
-2. A local PDF in `datasheets/`, read with a `uv run --no-project --with pymupdf python` script.
-3. Ask the user to drop the PDF into `datasheets/`.
-4. Last resort: general knowledge, **explicitly labelled "unverified"**.
+Source order, for both uses (full rules in the `component-conformance` steering, "Lookup order"):
+1. A local PDF in `datasheets/`, or the `.txt` extract next to it. Extract a PDF's text once with
+   a `uv run --no-project --with pymupdf python` script and save it as that `.txt`.
+2. **datasheets.md by part number:** `get_unified_datasheet(part_number=...,
+   section="electrical_characteristics", fields="min,typ,max,unit,source")`.
+3. **Only if step 2 returns "No component found":** `search_component`. Keep hits of the right
+   `category` only, prefer public records with electrical rows, follow a private clone's
+   `public_component_uuid`, and name a variant or sibling as a substitute. Never search first: it
+   shows the user's private clone (often without electrical rows) instead of the public record.
+4. Web-search the official URL and ask the user to drop the PDF into `datasheets/`.
+5. Last resort: general knowledge, **explicitly labelled "unverified"**.
 
-### Finding a part in datasheets.md
+For a curve check, `get_pdf_datasheet(component_uuid=...)` gives the PDF link (public: stable URL;
+private: single-use presigned link, ~10 min, plain GET). Save it into `datasheets/` and pass its
+absolute path to `datasheet-explorer`.
 
-`get_unified_datasheet(part_number=...)` often fails on an exact reference (it missed 1N4733A,
-BAS33, 2N5087...). When it does, do NOT conclude the datasheet is missing; resolve the uuid first:
-
-1. **`search_component(part_number, manufacturer?)`** searches the public catalog AND the user's
-   **private** library (scope `public`/`private`) by substring. It returns `{uuid, part_number,
-   manufacturer, scope}`. This is the reliable way to find a variant (e.g. MCC "1N5817TR" public vs
-   "1N5817" private) and its uuid.
-2. Outside MCP, if needed: REST `GET https://api.datasheets.md/api/v1/public/components/?part_number=<exact>`
-   returns the public matches with their uuid. `?q=` / `?search=` do not filter; use `part_number=`.
-3. With the uuid: `get_unified_datasheet(component_uuid=...)` for numbers, or
-   `get_pdf_datasheet(component_uuid=...)` for the PDF. A **private** PDF comes back as a
-   **presigned** link (single use, ~10 min) that you download with a plain GET; a public one has a
-   stable URL.
-
-So: part number not found → `search_component` → uuid → unified datasheet or PDF. Only say "not in
-datasheets.md" after trying `search_component` (public and private).
-
-Automated download from vendor sites is blocked by anti-bot protection, and `web_fetch` cannot read
-PDFs. Never invent a datasheet value: every range comes from text actually read (cite the source)
+`web_fetch` cannot read PDFs and is blocked by many vendor sites. Never invent a datasheet value: every range comes from text actually read (cite the source)
 or is labelled "general knowledge, unverified".
 
 Reminder: placing a measurement on a TYPICAL curve is an indicator, never proof of authenticity,
