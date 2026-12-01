@@ -1,0 +1,69 @@
+{
+ "schema": 1,
+ "pdf": {
+  "file": "BC557CG-onsemi.pdf",
+  "sha256": "484ae9cf72cf2cf0c2fa507b39404a36929882426a20c2419e3fe29267cc0320",
+  "bytes": 159603,
+  "pages": 9,
+  "manufacturer": "onsemi",
+  "parts": [
+   "BC557",
+   "BC558"
+  ],
+  "get_it": {
+   "datasheets_md_uuid": "4f08827b-df9a-4be1-bd7f-049dbcce3361",
+   "url": "https://www.onsemi.com/pub/Collateral/BC556B-D.PDF"
+  }
+ },
+ "explored": "2026-11-30",
+ "explored_by": "check-bjt-consistency",
+ "figures": [
+  {
+   "number": 1,
+   "caption": "Figure 1. Normalized DC Current Gain",
+   "page": 3,
+   "use": "BJT hFE-vs-Ic check, PNP (normalized: scale by the datasheet hFE spec)",
+   "has_curves": true,
+   "curve_count": 1,
+   "x_axis": {
+    "quantity": "Ic, collector current (PNP, negative values)",
+    "unit": "mA",
+    "kind": "log"
+   },
+   "y_axis": {
+    "quantity": "hFE, normalized DC current gain",
+    "unit": "",
+    "kind": "log",
+    "normalized": true
+   },
+   "curves": [
+    {
+     "order": 1,
+     "meaning": "TA = 25 °C"
+    }
+   ],
+   "conditions": "VCE = -10 V, TA = 25 °C (printed on the figure)",
+   "note": "X axis is negative (-0.2 ... -200 mA): pass the measured Ic as a negative value. Figure 7 is the BC556 version."
+  }
+ ],
+ "skip": [
+  {
+   "numbers": [
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14
+   ],
+   "why": "not the figure a FNIRSI check uses"
+  }
+ ]
+}

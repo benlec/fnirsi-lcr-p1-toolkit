@@ -1,0 +1,71 @@
+{
+ "schema": 1,
+ "pdf": {
+  "file": "MMBFJ201-J202.pdf",
+  "sha256": "e3e0287eae2aeb836c5a3eef6706c311c9338d3846e98e8bb98413b738231dff",
+  "bytes": 255112,
+  "pages": 8,
+  "manufacturer": "onsemi",
+  "parts": [
+   "MMBFJ201",
+   "MMBFJ202"
+  ],
+  "get_it": {
+   "datasheets_md_uuid": "930d6d04-05a9-4003-942d-efbaf01d3de6"
+  }
+ },
+ "explored": "2026-11-30",
+ "explored_by": "check-jfet-consistency",
+ "figures": [
+  {
+   "number": 5,
+   "caption": "Figure 5. Transfer Characteristics (MMBFJ201)",
+   "page": 3,
+   "use": "JFET transfer ID vs VGS (MMBFJ201: SMD sibling of the TO-92 J201, use as a substitute)",
+   "has_curves": true,
+   "curve_count": 3,
+   "x_axis": {
+    "quantity": "VGS, gate-source voltage",
+    "unit": "V",
+    "kind": "linear"
+   },
+   "y_axis": {
+    "quantity": "ID, drain current",
+    "unit": "mA",
+    "kind": "linear"
+   },
+   "curves": [
+    {
+     "order": 1,
+     "meaning": "Ta = -55 °C"
+    },
+    {
+     "order": 2,
+     "meaning": "+125 °C"
+    },
+    {
+     "order": 3,
+     "meaning": "+25 °C"
+    }
+   ],
+   "conditions": "VDS = 20 V (printed on the figure)",
+   "note": "Curve order is extract_curve's order. Figure 7 is captioned 'Transfer Characteristics (MMBFJ201)' but its region shows gfs vs VGS: not used."
+  }
+ ],
+ "skip": [
+  {
+   "numbers": [
+    1,
+    2,
+    3,
+    4,
+    6,
+    7,
+    8,
+    9,
+    10
+   ],
+   "why": "not the figure a FNIRSI check uses"
+  }
+ ]
+}

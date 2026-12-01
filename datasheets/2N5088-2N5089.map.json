@@ -1,0 +1,74 @@
+{
+ "schema": 1,
+ "pdf": {
+  "file": "2N5088-2N5089.pdf",
+  "sha256": "37d6066f34e291857f384fe5983aef4b1dff2653db08e733ef7296de7207f2bc",
+  "bytes": 76391,
+  "pages": 5,
+  "manufacturer": "onsemi",
+  "parts": [
+   "2N5088",
+   "2N5089"
+  ],
+  "get_it": {
+   "datasheets_md_uuid": "451ae033-f248-40e8-8f09-74851bbae724"
+  }
+ },
+ "explored": "2026-11-29",
+ "explored_by": "check-bjt-consistency",
+ "figures": [
+  {
+   "number": 8,
+   "caption": "Figure 8. DC Current Gain",
+   "page": 4,
+   "use": "BJT hFE-vs-Ic check (normalized: scale by the datasheet hFE spec)",
+   "has_curves": true,
+   "curve_count": 3,
+   "x_axis": {
+    "quantity": "Ic, collector current",
+    "unit": "mA",
+    "kind": "log"
+   },
+   "y_axis": {
+    "quantity": "hFE, DC current gain",
+    "unit": "",
+    "kind": "log",
+    "normalized": true
+   },
+   "curves": [
+    {
+     "order": 1,
+     "meaning": "TA = 125 °C"
+    },
+    {
+     "order": 2,
+     "meaning": "25 °C"
+    },
+    {
+     "order": 3,
+     "meaning": "-55 °C"
+    }
+   ],
+   "conditions": "VCE = 5.0 V (printed on the figure)",
+   "note": "Normalized Y axis: the 25 °C curve is the shape only; it equals 1.0 at about 0.1 mA."
+  }
+ ],
+ "skip": [
+  {
+   "numbers": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    9,
+    10,
+    11,
+    12
+   ],
+   "why": "not the hFE-vs-Ic figure (noise, capacitance, switching, fT, saturation)"
+  }
+ ]
+}

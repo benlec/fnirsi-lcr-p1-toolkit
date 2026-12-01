@@ -1,0 +1,77 @@
+{
+ "schema": 1,
+ "pdf": {
+  "file": "2N5086-2N5087.pdf",
+  "sha256": "dcd883cac9fcde0c46ea6027e5078a082e050488ea6bbd7c1371e9069e7b285b",
+  "bytes": 222803,
+  "pages": 11,
+  "manufacturer": "onsemi (Fairchild layout)",
+  "parts": [
+   "2N5086",
+   "2N5087"
+  ],
+  "get_it": {
+   "datasheets_md_uuid": "6e942aea-6ebb-49c9-a7fd-fe6fcb25afe2"
+  }
+ },
+ "explored": "2026-11-30",
+ "explored_by": "check-bjt-consistency",
+ "figures": [
+  {
+   "number": 1,
+   "caption": "Figure 1. Typical Pulsed Current Gain",
+   "page": 4,
+   "use": "BJT hFE-vs-Ic check (absolute gain)",
+   "has_curves": true,
+   "curve_count": 3,
+   "x_axis": {
+    "quantity": "Ic, collector current",
+    "unit": "mA",
+    "kind": "log"
+   },
+   "y_axis": {
+    "quantity": "hFE, DC current gain",
+    "unit": "",
+    "kind": "linear",
+    "normalized": false
+   },
+   "curves": [
+    {
+     "order": 1,
+     "meaning": "125 °C"
+    },
+    {
+     "order": 2,
+     "meaning": "25 °C"
+    },
+    {
+     "order": 3,
+     "meaning": "-40 °C"
+    }
+   ],
+   "conditions": "VCB = 5 V (printed on the figure); typical pulsed current gain"
+  }
+ ],
+ "skip": [
+  {
+   "numbers": [
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16
+   ],
+   "why": "not the figure a FNIRSI check uses"
+  }
+ ]
+}

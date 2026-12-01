@@ -1,0 +1,83 @@
+{
+ "schema": 1,
+ "pdf": {
+  "file": "2N3904.pdf",
+  "sha256": "618ea38ec0b307b7b09057185adc3dd670712d05e3e4319a5653312844194560",
+  "bytes": 324812,
+  "pages": 9,
+  "manufacturer": "onsemi (Fairchild layout)",
+  "parts": [
+   "2N3904",
+   "MMBT3904",
+   "PZT3904"
+  ],
+  "get_it": {
+   "datasheets_md_uuid": "bd9a0474-a9e4-41cb-93a6-e6ad7dae49d1",
+   "url": "https://www.onsemi.com/pub/Collateral/2N3904-D.pdf"
+  }
+ },
+ "explored": "2026-11-30",
+ "explored_by": "check-bjt-consistency",
+ "figures": [
+  {
+   "number": 1,
+   "caption": "Figure 1. Typical Pulsed Current Gain",
+   "page": 3,
+   "use": "BJT hFE-vs-Ic check (absolute gain)",
+   "has_curves": true,
+   "curve_count": 3,
+   "x_axis": {
+    "quantity": "Ic, collector current",
+    "unit": "mA",
+    "kind": "log"
+   },
+   "y_axis": {
+    "quantity": "hFE, typical pulsed current gain",
+    "unit": "",
+    "kind": "linear",
+    "normalized": false
+   },
+   "curves": [
+    {
+     "order": 1,
+     "meaning": "125 °C (top curve; its label is outside the rendered region)"
+    },
+    {
+     "order": 2,
+     "meaning": "25 °C"
+    },
+    {
+     "order": 3,
+     "meaning": "-40 °C"
+    }
+   ],
+   "conditions": "VCE = 5 V (printed on the figure)"
+  }
+ ],
+ "skip": [
+  {
+   "numbers": [
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20
+   ],
+   "why": "not the figure a FNIRSI check uses"
+  }
+ ]
+}

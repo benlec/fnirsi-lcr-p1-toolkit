@@ -1,0 +1,85 @@
+{
+ "schema": 1,
+ "pdf": {
+  "file": "2N2222A.pdf",
+  "sha256": "12b4bcb49e751df72e1266b65400c627833cb291129fcb6b7980649b4f3a6090",
+  "bytes": 203565,
+  "pages": 8,
+  "manufacturer": "onsemi",
+  "parts": [
+   "2N2222A"
+  ],
+  "get_it": {
+   "datasheets_md_uuid": "64eef0cb-903c-43df-a2fe-616de9907437"
+  }
+ },
+ "explored": "2026-11-29",
+ "explored_by": "check-bjt-consistency",
+ "figures": [
+  {
+   "number": 3,
+   "caption": "Figure 3. DC Current Gain",
+   "page": 3,
+   "use": "BJT hFE-vs-Ic check (absolute gain)",
+   "has_curves": true,
+   "curve_count": 6,
+   "x_axis": {
+    "quantity": "Ic, collector current",
+    "unit": "mA",
+    "kind": "log"
+   },
+   "y_axis": {
+    "quantity": "hFE, DC current gain",
+    "unit": "",
+    "kind": "log",
+    "normalized": false
+   },
+   "curves": [
+    {
+     "order": 1,
+     "meaning": "TJ = -55 °C, VCE = 10 V (dashed)"
+    },
+    {
+     "order": 2,
+     "meaning": "TJ = 25 °C, VCE = 10 V (dashed)"
+    },
+    {
+     "order": 3,
+     "meaning": "TJ = 125 °C, VCE = 10 V (dashed)"
+    },
+    {
+     "order": 4,
+     "meaning": "TJ = 25 °C, VCE = 1.0 V (solid)"
+    },
+    {
+     "order": 5,
+     "meaning": "TJ = 125 °C, VCE = 1.0 V (solid)"
+    },
+    {
+     "order": 6,
+     "meaning": "TJ = -55 °C, VCE = 1.0 V (solid)"
+    }
+   ],
+   "conditions": "Two VCE families (1.0 V solid, 10 V dashed); the tester runs at VCE about 3.5 V, between them",
+   "note": "Curve order is the order extract_curve returns them. For 25 °C use curves 4 and 2 as the band."
+  }
+ ],
+ "skip": [
+  {
+   "numbers": [
+    1,
+    2,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12
+   ],
+   "why": "not the hFE-vs-Ic figure"
+  }
+ ]
+}

@@ -1,0 +1,109 @@
+{
+ "schema": 1,
+ "pdf": {
+  "file": "2N5457-2N5459.pdf",
+  "sha256": "d547280c34509502772575b907afb58426da1e4795766b036d3a3e46eefcaf66",
+  "bytes": 262967,
+  "pages": 8,
+  "manufacturer": "onsemi",
+  "parts": [
+   "2N5457",
+   "2N5458",
+   "2N5459"
+  ],
+  "get_it": {
+   "datasheets_md_uuid": "078fb30f-1cf5-4b1d-b16f-e28cf0980174"
+  }
+ },
+ "explored": "2026-11-30",
+ "explored_by": "check-jfet-consistency",
+ "figures": [
+  {
+   "number": 3,
+   "caption": "Figure 3. Common Source Transfer Characteristics",
+   "page": 4,
+   "use": "JFET transfer ID vs VGS, typical part with VGS(off) about -1.2 V",
+   "has_curves": true,
+   "curve_count": 1,
+   "x_axis": {
+    "quantity": "VGS, gate-source voltage",
+    "unit": "V",
+    "kind": "linear"
+   },
+   "y_axis": {
+    "quantity": "ID, drain current",
+    "unit": "mA",
+    "kind": "linear"
+   },
+   "curves": [
+    {
+     "order": 1,
+     "meaning": "typical part, VGS(off) ≅ -1.2 V (printed)"
+    }
+   ],
+   "conditions": "VDS = 15 V (printed on the figure)"
+  },
+  {
+   "number": 5,
+   "caption": "Figure 5. Common Source Transfer",
+   "page": 5,
+   "use": "JFET transfer ID vs VGS, typical part with VGS(off) about -3.5 V",
+   "has_curves": true,
+   "curve_count": 1,
+   "x_axis": {
+    "quantity": "VGS, gate-source voltage",
+    "unit": "V",
+    "kind": "linear"
+   },
+   "y_axis": {
+    "quantity": "ID, drain current",
+    "unit": "mA",
+    "kind": "linear"
+   },
+   "curves": [
+    {
+     "order": 1,
+     "meaning": "typical part, VGS(off) ≅ -3.5 V (printed)"
+    }
+   ],
+   "conditions": "VDS = 15 V (printed on the figure)"
+  },
+  {
+   "number": 7,
+   "caption": "Figure 7. Common Source Transfer",
+   "page": 5,
+   "use": "JFET transfer ID vs VGS, typical part with VGS(off) about -5.8 V",
+   "has_curves": true,
+   "curve_count": 1,
+   "x_axis": {
+    "quantity": "VGS, gate-source voltage",
+    "unit": "V",
+    "kind": "linear"
+   },
+   "y_axis": {
+    "quantity": "ID, drain current",
+    "unit": "mA",
+    "kind": "linear"
+   },
+   "curves": [
+    {
+     "order": 1,
+     "meaning": "typical part, VGS(off) ≅ -5.8 V (printed)"
+    }
+   ],
+   "conditions": "VDS = 15 V (printed on the figure)",
+   "note": "Pick the figure whose printed VGS(off) is closest to the measured one."
+  }
+ ],
+ "skip": [
+  {
+   "numbers": [
+    1,
+    2,
+    4,
+    6
+   ],
+   "why": "not the figure a FNIRSI check uses"
+  }
+ ]
+}

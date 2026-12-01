@@ -1,0 +1,63 @@
+{
+ "schema": 1,
+ "pdf": {
+  "file": "BC550.pdf",
+  "sha256": "aede5cb8d2dd561715468cae03b618f1b3f7d767e922f9e0b56dbe2fe0226f9a",
+  "bytes": 274689,
+  "pages": 8,
+  "manufacturer": "onsemi",
+  "parts": [
+   "BC546",
+   "BC547",
+   "BC548",
+   "BC549",
+   "BC550"
+  ],
+  "get_it": {
+   "datasheets_md_uuid": "8e6ae475-eb4b-4f72-bf9d-7038dc9b0774"
+  }
+ },
+ "explored": "2026-11-30",
+ "explored_by": "check-bjt-consistency",
+ "figures": [
+  {
+   "number": 3,
+   "caption": "Figure 3. DC Current Gain",
+   "page": 3,
+   "use": "BJT hFE-vs-Ic check (absolute gain)",
+   "has_curves": true,
+   "curve_count": 1,
+   "x_axis": {
+    "quantity": "Ic, collector current",
+    "unit": "mA",
+    "kind": "log"
+   },
+   "y_axis": {
+    "quantity": "hFE, DC current gain",
+    "unit": "",
+    "kind": "log",
+    "normalized": false
+   },
+   "curves": [
+    {
+     "order": 1,
+     "meaning": "typical part (no temperature printed)"
+    }
+   ],
+   "conditions": "VCE = 5 V (printed on the figure)",
+   "note": "X axis starts at 1 mA; the tester's ~2 mA is inside it. The same PDF serves BC546-BC550 (onsemi records BC547B, BC548BTA, BC549CTA share its SHA-256); BC556-BC560 are only named as PNP complements."
+  }
+ ],
+ "skip": [
+  {
+   "numbers": [
+    1,
+    2,
+    4,
+    5,
+    6
+   ],
+   "why": "not the figure a FNIRSI check uses"
+  }
+ ]
+}

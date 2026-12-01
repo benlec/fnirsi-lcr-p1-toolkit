@@ -1,0 +1,76 @@
+{
+ "schema": 1,
+ "pdf": {
+  "file": "2N4125.pdf",
+  "sha256": "aa2c5de59a8f8007020db08c16dc4f685a9b7b6a7c9f02a7319611d8dfc40c53",
+  "bytes": 62505,
+  "pages": 6,
+  "manufacturer": "Fairchild (now onsemi)",
+  "parts": [
+   "2N4125"
+  ],
+  "get_it": {
+   "datasheets_md_uuid": "62b097fe-a125-422a-b09e-d97633a22d12"
+  }
+ },
+ "explored": "2026-12-01",
+ "explored_by": "check-bjt-consistency",
+ "figures": [
+  {
+   "number": 1,
+   "caption": "Typical Pulsed Current Gain vs Collector Current",
+   "page": 3,
+   "use": "BJT hFE-vs-Ic check, PNP (absolute gain)",
+   "has_curves": true,
+   "curve_count": 3,
+   "x_axis": {
+    "quantity": "Ic, collector current",
+    "unit": "mA",
+    "kind": "log"
+   },
+   "y_axis": {
+    "quantity": "hFE, typical pulsed current gain",
+    "unit": "",
+    "kind": "linear",
+    "normalized": false
+   },
+   "curves": [
+    {
+     "order": 1,
+     "meaning": "-40 °C"
+    },
+    {
+     "order": 2,
+     "meaning": "25 °C"
+    },
+    {
+     "order": 3,
+     "meaning": "125 °C"
+    }
+   ],
+   "conditions": "VCE = 1.0 V (printed on the figure)",
+   "note": "No 'Figure N' captions in this PDF: the figure is found by its title above the plot and numbered in document order (1 = first titled graph). Curve order is extract_curve's order."
+  }
+ ],
+ "skip": [
+  {
+   "numbers": [
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15
+   ],
+   "why": "not the figure a FNIRSI check uses"
+  }
+ ]
+}

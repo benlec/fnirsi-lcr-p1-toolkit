@@ -1,0 +1,61 @@
+{
+ "schema": 1,
+ "pdf": {
+  "file": "BC237-BC239C.pdf",
+  "sha256": "8d000de0d3d327d16f4f3a26c5fc65a5272a41c1122fabd76d49425aaed2e42b",
+  "bytes": 55964,
+  "pages": 4,
+  "manufacturer": "onsemi",
+  "parts": [
+   "BC237",
+   "BC237B",
+   "BC237C",
+   "BC239C"
+  ],
+  "get_it": {
+   "url": "https://media.digikey.com/pdf/Data%20Sheets/ON%20Semiconductor%20PDFs/BC237(B,%20C),%20239C.pdf"
+  }
+ },
+ "explored": "2026-11-30",
+ "explored_by": "check-bjt-consistency",
+ "figures": [
+  {
+   "number": 1,
+   "caption": "Figure 1. Normalized DC Current Gain",
+   "page": 3,
+   "use": "BJT hFE-vs-Ic check (normalized: scale by the datasheet hFE spec)",
+   "has_curves": true,
+   "curve_count": 1,
+   "x_axis": {
+    "quantity": "Ic, collector current",
+    "unit": "mA",
+    "kind": "log"
+   },
+   "y_axis": {
+    "quantity": "hFE, normalized DC current gain",
+    "unit": "",
+    "kind": "log",
+    "normalized": true
+   },
+   "curves": [
+    {
+     "order": 1,
+     "meaning": "TA = 25 °C"
+    }
+   ],
+   "conditions": "VCE = 10 V, TA = 25 °C (printed on the figure)",
+   "note": "datasheets.md record 1da2f283 returns 404 for its PDF; get the file from the url."
+  }
+ ],
+ "skip": [
+  {
+   "numbers": [
+    2,
+    3,
+    4,
+    5
+   ],
+   "why": "not the figure a FNIRSI check uses"
+  }
+ ]
+}

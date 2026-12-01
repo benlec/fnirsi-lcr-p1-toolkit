@@ -1,0 +1,72 @@
+{
+ "schema": 1,
+ "pdf": {
+  "file": "MPSA18.pdf",
+  "sha256": "0daace5494556cc6520006cd64ea0950300c031876297e446bb4ecdfb0242966",
+  "bytes": 138752,
+  "pages": 6,
+  "manufacturer": "onsemi",
+  "parts": [
+   "MPSA18"
+  ],
+  "get_it": {
+   "datasheets_md_uuid": "eae25437-d7bc-4a9f-9e67-015afce8a5b0"
+  }
+ },
+ "explored": "2026-11-30",
+ "explored_by": "check-bjt-consistency",
+ "figures": [
+  {
+   "number": 8,
+   "caption": "Figure 8. DC Current Gain",
+   "page": 5,
+   "use": "BJT hFE-vs-Ic check (normalized: scale by the datasheet hFE spec)",
+   "has_curves": true,
+   "curve_count": 3,
+   "x_axis": {
+    "quantity": "Ic, collector current",
+    "unit": "mA",
+    "kind": "log"
+   },
+   "y_axis": {
+    "quantity": "hFE, DC current gain",
+    "unit": "",
+    "kind": "log",
+    "normalized": true
+   },
+   "curves": [
+    {
+     "order": 1,
+     "meaning": "TA = 125 °C"
+    },
+    {
+     "order": 2,
+     "meaning": "25 °C"
+    },
+    {
+     "order": 3,
+     "meaning": "-55 °C"
+    }
+   ],
+   "conditions": "VCE = 5.0 V (printed on the figure)"
+  }
+ ],
+ "skip": [
+  {
+   "numbers": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    9,
+    10,
+    11,
+    12
+   ],
+   "why": "not the figure a FNIRSI check uses"
+  }
+ ]
+}

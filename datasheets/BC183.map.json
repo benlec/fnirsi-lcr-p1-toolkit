@@ -1,0 +1,52 @@
+{
+ "schema": 1,
+ "pdf": {
+  "file": "BC183.pdf",
+  "sha256": "b35ceb70e2c952a3a91f79045f9576e0afce9c047807ad6ca6cd2c7286ae07b4",
+  "bytes": 125746,
+  "pages": 3,
+  "manufacturer": "onsemi (Fairchild layout)",
+  "parts": [
+   "BC183"
+  ],
+  "get_it": {
+   "datasheets_md_uuid": "7e6b5512-277d-4c4f-bda5-e4f14ce16e95"
+  }
+ },
+ "explored": "2026-11-30",
+ "explored_by": "check-bjt-consistency",
+ "figures": [
+  {
+   "number": 1,
+   "caption": "Figure 1. Typical Pulsed Current Gain",
+   "page": 2,
+   "use": "BJT hFE-vs-Ic check (absolute gain), read by eye",
+   "has_curves": false,
+   "x_axis": {
+    "quantity": "Ic, collector current",
+    "unit": "mA",
+    "kind": "log"
+   },
+   "y_axis": {
+    "quantity": "hFE, DC current gain",
+    "unit": "",
+    "kind": "linear",
+    "normalized": false
+   },
+   "conditions": "VCE = 5.0 V (printed); legend 125 °C / 25 °C / -40 °C",
+   "note": "has_curves false: the axes calibrate but no vector curve is found; render the figure and read the 25 °C curve by eye."
+  }
+ ],
+ "skip": [
+  {
+   "numbers": [
+    2,
+    3,
+    4,
+    5,
+    6
+   ],
+   "why": "not the figure a FNIRSI check uses"
+  }
+ ]
+}

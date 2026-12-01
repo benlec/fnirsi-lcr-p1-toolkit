@@ -1,0 +1,135 @@
+{
+ "schema": 1,
+ "pdf": {
+  "file": "MMBFJ112-J113.pdf",
+  "sha256": "937508960a2d4769075463362a68f8e4383646f9c8f57361c080440c4e632212",
+  "bytes": 239668,
+  "pages": 9,
+  "manufacturer": "onsemi",
+  "parts": [
+   "MMBFJ111",
+   "MMBFJ112",
+   "MMBFJ113"
+  ],
+  "get_it": {
+   "datasheets_md_uuid": "4c3069ac-e334-427a-badc-c09112040581"
+  }
+ },
+ "explored": "2026-11-30",
+ "explored_by": "check-jfet-consistency",
+ "figures": [
+  {
+   "number": 3,
+   "caption": "Figure 3. Transfer Characteristics",
+   "page": 3,
+   "use": "JFET transfer ID vs VGS for typical parts with VGS(off) -3.0 V and -2.0 V (MMBFJ112: SMD sibling of J112)",
+   "has_curves": true,
+   "curve_count": 6,
+   "x_axis": {
+    "quantity": "VGS, gate-source voltage",
+    "unit": "V",
+    "kind": "linear"
+   },
+   "y_axis": {
+    "quantity": "ID, drain current",
+    "unit": "mA",
+    "kind": "linear"
+   },
+   "curves": [
+    {
+     "order": 1,
+     "meaning": "VGS(off) = -3.0 V family, temperature not resolved"
+    },
+    {
+     "order": 2,
+     "meaning": "VGS(off) = -3.0 V family, temperature not resolved"
+    },
+    {
+     "order": 3,
+     "meaning": "VGS(off) = -3.0 V family, temperature not resolved"
+    },
+    {
+     "order": 4,
+     "meaning": "VGS(off) = -2.0 V family, temperature not resolved"
+    },
+    {
+     "order": 5,
+     "meaning": "VGS(off) = -2.0 V family, temperature not resolved"
+    },
+    {
+     "order": 6,
+     "meaning": "VGS(off) = -2.0 V family, temperature not resolved"
+    }
+   ],
+   "conditions": "VDS = 15 V; legend -55 / 25 / 125 °C per family",
+   "note": "Temperatures within a family were not resolved (6 close curves)."
+  },
+  {
+   "number": 4,
+   "caption": "Figure 4. Transfer Characteristics",
+   "page": 3,
+   "use": "JFET transfer ID vs VGS for typical parts with VGS(off) -1.6 V and -1.1 V",
+   "has_curves": true,
+   "curve_count": 6,
+   "x_axis": {
+    "quantity": "VGS, gate-source voltage",
+    "unit": "V",
+    "kind": "linear"
+   },
+   "y_axis": {
+    "quantity": "ID, drain current",
+    "unit": "mA",
+    "kind": "linear"
+   },
+   "curves": [
+    {
+     "order": 1,
+     "meaning": "VGS(off) = -1.6 V family, temperature not resolved"
+    },
+    {
+     "order": 2,
+     "meaning": "VGS(off) = -1.6 V family, temperature not resolved"
+    },
+    {
+     "order": 3,
+     "meaning": "VGS(off) = -1.6 V family, temperature not resolved"
+    },
+    {
+     "order": 4,
+     "meaning": "VGS(off) = -1.1 V family, temperature not resolved"
+    },
+    {
+     "order": 5,
+     "meaning": "VGS(off) = -1.1 V family, temperature not resolved"
+    },
+    {
+     "order": 6,
+     "meaning": "VGS(off) = -1.1 V family, temperature not resolved"
+    }
+   ],
+   "conditions": "VDS = 15 V; legend -55 / 25 / 125 °C per family",
+   "note": "Temperatures within a family were not resolved."
+  }
+ ],
+ "skip": [
+  {
+   "numbers": [
+    1,
+    2,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16
+   ],
+   "why": "not the figure a FNIRSI check uses"
+  }
+ ]
+}
