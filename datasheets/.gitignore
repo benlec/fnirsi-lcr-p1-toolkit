@@ -4,6 +4,9 @@
 *.PDF
 *.txt
 *.md
-# keep this file and a README if one is added
+*.json
+# PDF maps are our own reading notes (no vendor content): shipped with the project
+!*.map.json
+# keep this file and the README
 !.gitignore
 !README.md
