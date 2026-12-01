@@ -25,7 +25,7 @@ need the curve as numbers. This server does that, from a **local PDF** (download
 | `datasheet_pdf.py` | Pure PDF-figure logic (PyMuPDF): `list_figures`, `render_figure`, `_figure_region`. Unit-testable without the MCP. |
 | `datasheet_mcp_server.py` | FastMCP stdio server exposing the tools. `uv run datasheet_mcp_server.py`. |
 | `test_datasheet_mcp.py` | Tests. PDF-dependent ones use `DATASHEET_TEST_PDF`; skipped if unset. |
-| `pdf_map.py` | PDF maps: `check <pdf>` verifies a map (`<pdf>.map.json`, local or in `../pdf-maps/`) against the PDF by SHA-256, captions and curve counts; `validate <map>` rejects any spec value or curve reading. See `../pdf-maps/README.md`. |
+| `pdf_map.py` | PDF maps: `check <pdf>` verifies a map (`<pdf>.map.json` next to the PDF or in `../datasheets/`) against the PDF by SHA-256, captions and curve counts; `validate <map>` rejects any spec value or curve reading. See `../datasheets/README.md`. |
 | `test_pdf_map.py` | Tests for `pdf_map.py` (same `DATASHEET_TEST_PDF` rule). |
 
 ## What is proven, and the honest limits
