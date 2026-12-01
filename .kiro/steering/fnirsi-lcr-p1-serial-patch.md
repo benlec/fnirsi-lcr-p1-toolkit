@@ -1,5 +1,7 @@
 ---
-inclusion: always
+inclusion: auto
+name: fnirsi-lcr-p1-serial-patch
+description: FNIRSI LCR-P1 firmware serial patcher reference. Use when patching or analysing LCR-P1 firmware, when patch_firmware.py prints REFUSED on a new FNIRSI image, for Ghidra/Unicorn/flashing work, or when porting the #T serial command.
 ---
 
 # FNIRSI LCR-P1 firmware serial patcher: reference
@@ -14,20 +16,9 @@ engineering v1.0.8, v1.0.9 and v1.1.0. Do not redo that work. Find only the piec
 |---|---|
 | `firmware-patcher/patch_firmware.py` | Locates items by content, builds the patch, emulates both images, writes `out/<stem>_serial.BIN` and `.txt` only if every check passes. |
 | `lcr-p1-mcp/lcr_serial.py` | PC reader of the serial protocol. Prints one line per screen, optional CSV. |
-| `lcr-p1-mcp/lcr_draw.py` | Renders a measurement as a "component card" SVG (symbols per type). |
-| `lcr-p1-mcp/lcr_interpret.py` | Hardcoded LCR-P1 knowledge: per-measurement `interpretation` (value meaning + FNIRSI bias + datasheet grandeur + condition gap), `tester_spec` (manual section 3.2), and `plausibility` (flags a reading incoherent for its claimed type = out-of-domain IC). Source is the test-bench docs, not guesses. |
-| `lcr-p1-mcp/lcr_store.py` | Disk persistence of the measurement history (JSON, versioned envelope, capped at 200). |
-| `lcr-p1-mcp/lcr_history.json` | Persisted cache (git-ignored): last 200 correctly-detected measurements, with user-declared `part_number`/`note`. Reloaded at startup so history survives an MCP-server restart. Bad contacts and SVG are not stored. |
 | `firmware-patcher/out/*_serial.txt` | Per-version report: addresses found, cave usage, emulation results, SHA-256. |
 | `firmware-patcher/firmwares/*.bin` | Official images v1.0.8, v1.0.9, v1.1.0, plus `Update log.txt`. |
 | `C:\Users\bllecoq\ghidra_scripts\CortexMVectors.java`, `CreateMissingFunctions.java` | Ghidra helper scripts (see Ghidra setup). |
-
-`lcr-p1-mcp/lcr_mcp_server.py` (FastMCP, stdio) reuses `lcr_serial.py` through
-`ScreenGrouper` and `run_reader`; its tests are in `test_lcr_mcp.py` (no hardware needed). Each stored
-record is enriched by `lcr_interpret.py` (`interpretation`, `tester_spec`, `plausibility`) and
-persisted by `lcr_store.py`. `Unknown/No Component` readings are dropped (not stored). The tool
-`set_part_number(part_number, note=None, measurement_id=None)` attaches the user-declared reference to
-a measurement. Non-persistent flag: `--history-file ''` disables the cache (used by the tests).
 
 ## Tools
 
@@ -149,8 +140,9 @@ GBK strings are not detected as strings. Search memory for their bytes (for exam
 |---|---|
 | v1.0.9 → v1.1.0 | 3 bytes, same length (59276). 0x08008A07 `d0`→`d1` (a `beq`→`bne`, the transistor pin fix in `Update log.txt`) and 0x0800DECE/0x0800DED0 (version digits). |
 | v1.0.8 → v1.1.0 | First difference at 0x0800182C. v1.1.0 is 96 bytes longer. printf, fputc, main, SystemInit, calibration code moved. |
+| v1.1.0 → v1.2.0 | 48 bytes longer (59324; changelog: capacitor decimals, transistor pins, NPN hFE 0). SystemInit 0x08008178, printf 0x08008F98, fputc 0x0800B2D0, calibration save 0x08007D38, main 0x0800B8A8, image end 0x0800FFBC (20 bytes before calibration: cave too small, see the glyph fallback). JFET Idss `10000.0f` literals moved to 0x0800C948/0x0800CE5C (display bug not fixed by FNIRSI). |
 
-The six LCD routines and the banner sit at the same addresses in all three versions. The
+The six LCD routines and the banner sit at the same addresses in all four versions. The
 signatures have therefore never been tested against a routine that actually moved.
 
 ## Patch design
@@ -195,9 +187,24 @@ v1.1.0 cave layout (cave = 0x0800FF8C, free = 68 bytes):
 | 0x0800FFC0 | `G%x,%d\n\0` (word aligned, needed by ADR) |
 | 0x0800FFC8 | end. 8 bytes spare before 0x0800FFD0 |
 
-Total 60 bytes. v1.0.8: cave 0x0800FF2C..0x0800FF68, 104 bytes spare. **Cave space is the main
-constraint for future versions: v1.1.x only has to grow by 9 bytes to fail.** Unused filler is
+Total 60 bytes. v1.0.8: cave 0x0800FF2C..0x0800FF68, 104 bytes spare. Unused filler is
 not appended; the image grows by exactly the bytes used.
+
+**Fallback when the cave is too small (v1.2.0 and later): dead GBK glyph entries.** v1.2.0 is 48
+bytes longer and leaves only 20 bytes before the calibration record. The patcher then places the
+same 60 bytes (stubs + G format) inside the GBK 12×12 glyph table instead, and the image size does
+not change. The table is found through the glyph routine both GBK string routines call (BL at +0x20
+in `gbk_string_cf0`, +0x24 in `gbk_string_bcc`; v1.2.0 routine 0x08005D24): `movs r0,#58; str
+r0,[sp,#4]` gives the count, `movs r1,#26; muls; ldr r1,=table` the stride and address (v1.2.0
+0x0800F4C2, v1.1.0 0x0800F48E). Each entry is a 2-byte GBK code + 24-byte bitmap; the routine
+draws every entry whose code equals the string's pair. The table still holds the Chinese UI
+(稳压二极管, 晶体管, 电阻...); the English UI only draws entry 33 `c5b7` 欧 (Ω). An entry whose code
+occurs nowhere else in the image is never drawn and counts as dead; the stubs go in the first dead
+run that fits (v1.2.0: entries 3..5, 0x0800F510..0x0800F54C). The patcher refuses if stub bytes
+would form `c5b7` at an entry start. The emulated `gbk_string_*` cases (draw "k欧", compare every
+LCD write) prove the Ω glyph is untouched. The cave stays the first choice, so v1.0.8..v1.1.0
+outputs are unchanged. The table has ~494 bytes of dead entries in one run, which is also the room
+for any future patch growth (e.g. the `#T` command).
 
 ### Banner area (replaces `=====Check Pin=====`, 44 bytes, exactly full)
 
@@ -262,32 +269,9 @@ The original pin-scan line `%d, %d, %d\n` is still sent.
 - Negative tests passed: an already patched image is refused, and so is an image with one byte
   changed in lcd_show_num.
 
-## Reader facts (`lcr_serial.py`)
+## Reader facts
 
-- A screen is a run of draw calls separated by less than `--gap` = 0.3 s.
-- Skipped: idle screen (pin labels 1 2 3 / K A A, no title), `Test-In-Process`, `Waiting`, and the
-  boot splash (`--- V:`, version, `---`). `Unknown/No Component`, `/Or damaged`, `/Damaged` give
-  type `Unknown/No Component`.
-- Titles: `TITLES` set plus prefixes `Field-Effect`, `Voltage Regulator`, `Voltage Regulation`
-  joined with the next string.
-- Decimal merge: N (whole), S `.`, N (fraction) become one number. Resistance uses one fraction digit
-  on hardware (998.4).
-- 3-pin screens send letters then numbers: `B C E 2 3 1` → `B2 C3 E1`.
-- Diode pins carry polarity: the serial protocol sends the CATHODE number first, then the anode.
-  The diode-schematic routine `FUN_0800a22c` draws the cathode number (struct +0x0E) on the left by
-  the bar via `lcd_show_num`, then the anode number (struct +0x02) on the right; the patch hooks
-  `lcd_show_num`, so both reach the PC in that order. Confirmed on hardware: cathode in hole 1 →
-  serial `1 3`; flip to hole 3 → serial `3 1` (measurement ids 11/12 vs 14/16/19). So pins[0]=K,
-  pins[1]=A. The reader keeps the received order (it does not sort).
-- Labels (CSV column order): R, L, C, Vf, Vf1, Vf2, Ir, Cap, esr, vloss, hFE, Ie, Ube, Id, Vg, Idss,
-  Vt, Cg, Rds, Uf, Vext, Bat, R_value, L_value, Address Code, Command Code. `value:` maps to R on
-  the resistance screen and to L on the inductor screen. The firmware writes `Ube` (U, not V).
-- Units: mV, V, uA, nA, pF, nF, uF, mF, 欧/K欧/M欧 (shown as Ω), some with a stray colon (`mV:`,
-  `欧:`). GBK is decoded from latin-1 bytes.
-- Float decoding reproduces the firmware: float32(v × 100 or × 10), truncate, & 0xFFFF, last n
-  digits. A double product of two float32 values is exact, so rounding it once to float32 equals
-  the soft-float multiply.
-- CSV fields are SI (V, A, F, Ω, H, %). The port is reopened every second after it disappears.
+Moved to steering `fnirsi-lcr-p1-mcp-reader.md`.
 
 ## Hardware validation (patched v1.1.0, screen vs reader)
 
@@ -455,6 +439,7 @@ uv run --no-project --with pyserial python lcr_serial.py COM3 --raw
 | v1.0.8 `f0e5f4dd…00d3` | `dc2afc66…98fc` (59240) |
 | v1.0.9 `f336c9d3…6c85` | `b5fac2d1…3e9e` (59336) |
 | v1.1.0 `5ccce71c…85a5` | `830fb03d…8c07` (59336) |
+| v1.2.0 `84efc69d…5024` | `0124667d…0f59` (59324, stubs in dead glyph entries; not yet flashed) |
 
 The patcher reproduced all three output hashes when this file was written.
 
