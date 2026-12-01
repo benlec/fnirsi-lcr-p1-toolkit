@@ -9,9 +9,8 @@ A map is tied to one PDF by its SHA-256. `check` re-verifies it against the PDF 
   - other SHA-256 -> "compatible" only if every mapped figure has the same caption at the same
     number and the same curve count; otherwise the map is rejected and the PDF must be re-explored.
 
-Maps live in two places, read in this order:
-  - next to the PDF:  datasheets/<pdf stem>.map.json   (local, git-ignored, written by the agent)
-  - shared:           pdf-maps/<pdf stem>.map.json     (tracked, curated by the user)
+Maps live next to the PDFs, in datasheets/<pdf stem>.map.json (shipped with the project; the PDFs
+themselves are git-ignored).
 
 CLI (from the repo root):
     uv run --no-project --with pymupdf python datasheet-explorer/pdf_map.py check <pdf> [--map <path>]
@@ -29,7 +28,7 @@ from typing import Optional
 
 SCHEMA = 1
 REPO = Path(__file__).resolve().parent.parent
-SHARED_DIR = REPO / "pdf-maps"
+MAPS_DIR = REPO / "datasheets"
 
 # Allowed keys per level. Anything else (min, typ, max, points, hfe, verdict, ...) is rejected.
 TOP_KEYS = {"schema", "pdf", "explored", "explored_by", "figures", "skip"}
@@ -104,9 +103,9 @@ def validate(m: dict) -> list[str]:
 
 
 def find_map(pdf_path) -> Optional[Path]:
-    """Local map next to the PDF first, then the shared folder; by stem, then by SHA-256."""
+    """Map next to the PDF, then in datasheets/; by stem, then SHA-256, then the part named by the file."""
     pdf = Path(pdf_path)
-    dirs = [pdf.parent, SHARED_DIR]
+    dirs = list(dict.fromkeys([pdf.parent.resolve(), MAPS_DIR.resolve()]))
     for d in dirs:
         p = d / f"{pdf.stem}.map.json"
         if p.is_file():
