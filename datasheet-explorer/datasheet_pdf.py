@@ -43,6 +43,10 @@ class Figure:
     page: int            # 1-based page number
     caption_x: float     # caption centre x (PDF points) — the figure sits near this column
     caption_y: float     # caption top y (PDF points) — the graph is usually just above
+    # Set only for a graph found by its title (no "Figure N" caption, e.g. Fairchild layouts):
+    # the graph's own bounds, used instead of the caption heuristic. captioned=False marks it.
+    region: Optional[list] = None
+    captioned: bool = True
 
     def as_dict(self):
         return asdict(self)
@@ -79,15 +83,87 @@ def list_figures(pdf_path: str) -> list[dict]:
                     ))
     finally:
         doc.close()
-    # de-duplicate by figure number across the whole document: keep the first real caption for
-    # each N (a caption may repeat, e.g. a torn two-line title, or appear once per page).
-    seen = set()
-    out = []
+    # de-duplicate by figure number across the whole document. A caption may repeat (a torn
+    # two-line title, once per page), and some templates leave an empty "Figure 1." placeholder
+    # under a table (onsemi BC237/BC239C) before the real "Figure 1. Normalized DC Current Gain".
+    # Keep, for each N, the first caption that has title text after "Figure N."; fall back to
+    # the first one when none has.
+    best: dict[int, Figure] = {}
     for f in figures:
-        if f.number not in seen:
-            seen.add(f.number)
-            out.append(f.as_dict())
-    return out
+        cur = best.get(f.number)
+        if cur is None or (not _has_title(cur.title) and _has_title(f.title)):
+            best[f.number] = f
+    keep = {id(f) for f in best.values()}
+    out = [f for f in figures if id(f) in keep]
+    # Pages with graphs but no "Figure N" caption (Fairchild "Typical Characteristics" pages,
+    # 2N4125, BC183...): find each plot frame and the bold title just above it. Only pages that
+    # have no captioned figure are scanned, so captioned datasheets are unchanged. Titled
+    # graphs are numbered after the last captioned figure, in document order.
+    captioned_pages = {f.page for f in out}
+    nxt = max((f.number for f in out), default=0) + 1
+    doc = fitz.open(pdf_path)
+    try:
+        for pno in range(doc.page_count):
+            if pno + 1 in captioned_pages:
+                continue
+            for title, cx, ty, reg in _titled_plots(doc[pno]):
+                out.append(Figure(number=nxt, title=title, page=pno + 1, caption_x=cx,
+                                  caption_y=ty, region=reg, captioned=False))
+                nxt += 1
+    finally:
+        doc.close()
+    return [f.as_dict() for f in out]
+
+
+def _titled_plots(page):
+    """Graphs on a page without "Figure N" captions: [(title, title_cx, title_y, region)].
+
+    A plot frame is a cluster of drawings (border, gridlines) at least 80 x 60 pt and narrower
+    than 400 pt. Its title is the run of bold 8.5-11.5 pt text lines whose bottom lies within
+    45 pt above the frame and that overlap it horizontally (Fairchild: "Typical Pulsed Current
+    Gain" / "vs Collector Current" over the plot). The region spans the title bottom to the
+    X-axis label under the frame, and the Y tick labels and axis title on its left.
+    """
+    boxes = []
+    for dr in page.get_drawings():
+        r = dr["rect"]
+        if 80 <= r.width < 400 and r.height >= 60:
+            boxes.append(fitz.Rect(r))
+    frames = []                                  # merge overlapping boxes into one frame
+    for r in sorted(boxes, key=lambda r: -r.get_area()):
+        for f in frames:
+            if f.intersects(r) and (f & r).get_area() > 0.5 * min(f.get_area(), r.get_area()):
+                f |= r
+                break
+        else:
+            frames.append(fitz.Rect(r))
+    lines = []
+    for blk in page.get_text("dict").get("blocks", []):
+        for ln in blk.get("lines", []):
+            sp = ln.get("spans") or []
+            text = "".join(s["text"] for s in sp).strip()
+            if not text or not sp:
+                continue
+            bold = "bold" in sp[0]["font"].lower() or (sp[0].get("flags", 0) & 16)
+            if bold and 8.5 <= sp[0]["size"] <= 11.5:
+                lines.append((fitz.Rect(ln["bbox"]), text))
+    found = []
+    for f in sorted(frames, key=lambda r: (round(r.y0 / 20), r.x0)):
+        above = [(r, t) for r, t in lines
+                 if 0 <= f.y0 - r.y1 <= 45 and r.x1 > f.x0 and r.x0 < f.x1]
+        if not above:
+            continue
+        above.sort(key=lambda a: a[0].y0)
+        title = " ".join(t for _, t in above)
+        tb = above[-1][0]
+        reg = [round(f.x0 - 30, 1), round(tb.y1 + 1, 1), round(f.x1 + 10, 1), round(f.y1 + 22, 1)]
+        found.append((title, round((tb.x0 + tb.x1) / 2, 1), round(above[0][0].y0, 1), reg))
+    return found
+
+
+def _has_title(caption: str) -> bool:
+    """True when a caption carries text after its 'Figure N.' label."""
+    return bool(re.sub(r"^\s*fig(?:ure)?\.?\s*\d+\s*[.:]?", "", caption, flags=re.I).strip())
 
 
 def _find_figure(figures: list[dict], number: int) -> Optional[dict]:
@@ -101,6 +177,8 @@ def _figure_region(doc, figures: list[dict], fig: dict) -> "fitz.Rect":
     bounded below by the caption, on the sides by the mid-points to same-row neighbouring
     captions, and above by the previous caption row (or the page top).
     """
+    if fig.get("region"):
+        return fitz.Rect(*fig["region"])
     page = doc[fig["page"] - 1]
     W = page.rect.width
     cap_y = fig["caption_y"]
@@ -145,6 +223,11 @@ def _clean_label(t: str) -> str:
 def _parse_num(t: str) -> float:
     """Float of a (already cleaned) tick label."""
     return float(t)
+
+
+# SI multiplier a tick label may carry, attached ("200k") or as the next word ("2.0 k").
+_SUFFIX = {"k": 1e3, "K": 1e3, "M": 1e6}
+_NUM_SUFFIX_RE = re.compile(r"^([-\u2212]?\d+(?:\.\d+)?)([kKM])$")
 
 
 def _grid_lines(page, region):
@@ -200,6 +283,11 @@ def _axis_ticks(page, region):
     toks = []
     for i, (txt, x0, x1, cx, cy, hgt) in enumerate(words):
         stripped = "".join(c for c in txt if not (c.isspace() or ord(c) < 0x20))
+        mult = 1.0
+        ms = _NUM_SUFFIX_RE.match(stripped)
+        if ms:                             # '200k' -> 200 x 1e3
+            stripped, mult = ms.group(1), _SUFFIX[ms.group(2)]
+            txt = stripped
         if any(c.isalpha() for c in stripped):
             continue                       # has letters -> not a tick (e.g. '15', 'VGS')
         t = _clean_label(txt)
@@ -207,25 +295,35 @@ def _axis_ticks(page, region):
             continue                       # a bare minus is handled as a prefix below
         if not _NUM_RE.match(t) or t in ("", "-"):
             continue
-        lx = x0
+        lx, rx = x0, x1
+        if mult == 1.0:                    # '2.0' followed by a lone 'k' word on the same row
+            for stxt, sx0, sx1, scx, scy, sh in words:
+                if stxt in _SUFFIX and abs(scy - cy) < 3 and 0 <= (sx0 - x1) < 4:
+                    mult, rx = _SUFFIX[stxt], sx1
+                    break
         # if a lone minus sits just to the left on the same row, make this value negative
         for mtxt, mx0, mx1, mcx, mcy, mh in words:
-            if mtxt in minus and abs(mcy - cy) < 3 and 0 <= (x0 - mx1) < 6:
+            # (mx1 - mx0) <= mh: a horizontal minus glyph's box is taller than wide; the '-' of a
+            # rotated axis title ('hFE - TYPICAL ...', 2N4125) is wider than tall and must not
+            # turn the bottom tick '50' into -50.
+            if mtxt in minus and abs(mcy - cy) < 3 and 0 <= (x0 - mx1) < 6 and (mx1 - mx0) <= mh:
                 t = "-" + t.lstrip("-")
                 lx = mx0
                 break
-        toks.append((_parse_num(t), (lx + x1) / 2, cy))
+        toks.append((_parse_num(t) * mult, (lx + rx) / 2, cy, rx))
     vlines, hlines = _grid_lines(page, region)
     # X axis: the row (constant y) with the most tokens; snap each label's cx to a vertical line
     rows = {}
-    for v, cx, cy in toks:
+    for v, cx, cy, rx in toks:
         rows.setdefault(round(cy / 4) * 4, []).append((v, cx))
     x_row = max(rows.values(), key=len) if rows else []
     x_row = [(v, _snap(cx, vlines, 6)) for v, cx in x_row]
-    # Y axis: the column with the most tokens; snap each label's cy to a horizontal line
+    # Y axis: the column with the most tokens; snap each label's cy to a horizontal line.
+    # Y tick labels are right-aligned against the axis, so group them by their right edge:
+    # grouping by centre split '50' from '100'...'250' (2N4125) and lost the bottom tick.
     cols = {}
-    for v, cx, cy in toks:
-        cols.setdefault(round(cx / 4) * 4, []).append((v, cy))
+    for v, cx, cy, rx in toks:
+        cols.setdefault(round(rx / 4) * 4, []).append((v, cy))
     y_col = max(cols.values(), key=len) if cols else []
     y_col = [(v, _snap(cy, hlines, 6)) for v, cy in y_col]
     return sorted(x_row, key=lambda a: a[1]), sorted(y_col, key=lambda a: a[1])
@@ -283,9 +381,14 @@ def _fit_axis(ticks):
     vals = [v for v, p in ticks]
     pix = [p for v, p in ticks]
     lin = robust_fit(vals, pix)                                  # linear transform
-    pos = [(v, p) for v, p in ticks if v > 0]
-    log = (robust_fit([math.log10(v) for v, p in pos], [p for v, p in pos])
-           if len(pos) == len(ticks) and len(pos) >= 2 else None)
+    # A PNP figure may label a log axis with negative values only (-0.2 ... -200 mA): fit the
+    # log of the magnitude and give the sign back in the mapper.
+    sign = 1.0
+    if all(v < 0 for v in vals):
+        sign = -1.0
+    mag = [(sign * v, p) for v, p in ticks if sign * v > 0]
+    log = (robust_fit([math.log10(v) for v, p in mag], [p for v, p in mag])
+           if len(mag) == len(ticks) and len(mag) >= 2 else None)
 
     use_log = log is not None and (lin is None or log[2] >= lin[2])
     chosen = log if use_log else lin
@@ -293,8 +396,8 @@ def _fit_axis(ticks):
         return None, None
     a, b, _ = chosen
     if use_log:
-        def mapper(p, a=a, b=b):
-            return 10 ** ((p - b) / a)
+        def mapper(p, a=a, b=b, s=sign):
+            return s * 10 ** ((p - b) / a)
         return mapper, "log"
     else:
         def mapper(p, a=a, b=b):
@@ -385,9 +488,22 @@ def _split_segments(pts):
     if span <= 0:
         return [pts]
     jump = 0.6 * span          # a leap of >60% of the plot width = new curve
+    ys = [p[1] for p in pts]
+    yjump = 0.08 * (max(ys) - min(ys))
+
+    def heading(i, step):
+        # net x direction of the few points before (step=-1) or after (step=+1) index i
+        j = max(0, min(len(pts) - 1, i + step * 5))
+        return pts[j][0] - pts[i][0] if step > 0 else pts[i][0] - pts[j][0]
+
     segs, cur = [], [pts[0]]
-    for a, b in zip(pts, pts[1:]):
-        if abs(b[0] - a[0]) > jump:
+    for i, (a, b) in enumerate(zip(pts, pts[1:])):
+        # A pen that ends one curve at a plot edge and starts the next one back the other
+        # way makes a U-turn: a short near-vertical step where the x direction reverses
+        # (MPSA13 Fig 8 draws 125 C right-to-left, steps down, then 25 C left-to-right).
+        u_turn = (abs(b[0] - a[0]) < 2 and abs(b[1] - a[1]) > yjump
+                  and heading(i, -1) * heading(i + 1, +1) < 0)
+        if abs(b[0] - a[0]) > jump or u_turn:
             segs.append(cur)
             cur = [b]
         else:
@@ -451,9 +567,16 @@ def extract_curve(pdf_path: str, number: int) -> dict:
         for dr in page.get_drawings():
             pts = _dedup([p for p in _path_points(dr)
                           if plot.x0 <= p[0] <= plot.x1 and plot.y0 <= p[1] <= plot.y1])
-            if len(pts) < 8 or _is_grid(pts) or not _is_smooth_curve(pts):
+            if len(pts) < 8 or _is_grid(pts):
                 continue
-            raw.extend(_split_segments(pts))
+            if _is_smooth_curve(pts):
+                raw.extend(_split_segments(pts))
+                continue
+            # One path may string several curves together (MPSA13 Fig 8: all three temperature
+            # curves in one stroke); judged whole it fails the smoothness test. Split it at the
+            # inter-curve jumps first, then keep each piece that is itself a smooth curve.
+            raw.extend(s for s in _split_segments(pts)
+                       if not _is_grid(s) and _is_smooth_curve(s))
 
         curves = []
         for seg in raw:

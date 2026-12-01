@@ -2,9 +2,10 @@
 
 A light cache: at most `max` measurements are kept, as a single JSON file with a
 versioned envelope. The file mirrors the in-RAM deque so the history survives a
-restart of the MCP server (e.g. closing and reopening Kiro). Everything the tester
-returns is traced, including `Unknown/No Component` entries. No SVG is stored (the
-card is re-rendered on demand).
+restart of the MCP server (e.g. closing and reopening Kiro). Only correctly detected
+components are stored: `Unknown/No Component` (bad contacts) and progress screens are
+not. No SVG is stored (the card is re-rendered on demand). At load, the server re-applies
+its current rules to older records (drops unstorable ones, recomputes derived blocks).
 
 File shape:
     { "version": 1, "max": 200, "next_id": 20, "measurements": [ <record>, ... ] }
@@ -13,7 +14,7 @@ File shape:
 after the newest records were deleted or the history was cleared.
 
 Each <record> is exactly what the server builds (id, timestamp, type, pins, error,
-fields, display, optional interpretation) plus the user-declared `part_number` and
+fields, display, optional interpretation and plausibility) plus the user-declared `part_number` and
 `note` (null until set). Records are oldest-first.
 """
 import json

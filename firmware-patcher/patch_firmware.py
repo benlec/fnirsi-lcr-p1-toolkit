@@ -10,6 +10,8 @@ works on new official versions as long as the pieces below are unchanged:
   - the "=====Check Pin=====" debug banner (its space holds the shared tail),
   - the calibration save routine (gives the calibration address, i.e. the
     end of the free space after the image),
+  - the GBK glyph table (fallback stub space when that free space is too
+    small, as on v1.2.0: the Chinese-UI glyphs the English UI never draws),
   - the Keil reset handler (gives the load address and SystemInit),
   - main (found by its "movs r0,#0xE1; lsls r0,#9" = 115200 constant).
 
@@ -139,6 +141,13 @@ class Layout:
     banner_bl: int = 0
     calibration: int = 0
     cave: int = 0
+    glyph_table: int = 0      # GBK 12x12 glyph table (entries: 2-byte code + bitmap)
+    glyph_count: int = 0
+    glyph_stride: int = 0
+    glyph_free: list = field(default_factory=list)   # [(lo, hi)] runs of never-drawn entries
+    glyph_error: str = ""
+    stub_lo: int = 0          # where the stubs went (cave or dead glyph entries)
+    stub_hi: int = 0
     report: list = field(default_factory=list)
 
     def note(self, text):
@@ -253,7 +262,64 @@ def locate(image):
         a = lay.funcs[name] - base
         if image[a:a + 6] != b"\xff\xb5" + STUBS[stub][0]:
             raise PatchError(f"{name}: unexpected prologue {image[a:a + 6].hex()}")
+
+    # Fallback stub space (used only when the cave is too small): the GBK glyph table
+    # still holds the Chinese UI glyphs; the English firmware only ever draws "欧" (Ω).
+    try:
+        locate_glyph_table(image, lay)
+    except PatchError as e:
+        lay.glyph_error = str(e)
     return lay
+
+
+GBK_USED = b"\xc5\xb7"   # 欧: the only GBK character the English UI draws
+
+
+def locate_glyph_table(image, lay):
+    """Find the GBK glyph table through the glyph-draw routine both GBK string routines call.
+
+    That routine scans N entries of S bytes ("movs r0,#N; str r0,[sp,#4]" ... "movs r1,#S;
+    muls r0,r1; ldr r1,=table") and draws every entry whose 2-byte code equals the string's.
+    An entry whose code occurs nowhere else in the image can never be drawn: its bytes are
+    dead data and may hold code.
+    """
+    base = lay.base
+    # The GBK-pair draw call sits at +0x20 in gbk_string_cf0 and +0x24 in gbk_string_bcc.
+    targets = {bl_target(image, lay.funcs["gbk_string_cf0"] - base + 0x20, base),
+               bl_target(image, lay.funcs["gbk_string_bcc"] - base + 0x24, base)}
+    if len(targets) != 1 or None in targets:
+        raise PatchError("GBK glyph routine: the two GBK string routines do not call one routine")
+    g = targets.pop() - base
+    body = image[g:g + 0x60]
+    # movs r0,#count ; str r0,[sp,#4]       and       movs r1,#stride ; muls r0,r1,r0 ; ldr r1,[pc,#x]
+    cnt = [i for i in range(0, len(body) - 4, 2) if body[i + 1] == 0x20 and body[i + 2:i + 4] == b"\x01\x90"]
+    stl = [i for i in range(0, len(body) - 6, 2)
+           if body[i + 1] == 0x21 and body[i + 2:i + 4] == b"\x48\x43" and body[i + 5] == 0x49]
+    if len(cnt) != 1 or len(stl) != 1:
+        raise PatchError("GBK glyph routine: count/stride/table load not recognised")
+    count, stride = body[cnt[0]], body[stl[0]]
+    ldr_at = g + stl[0] + 4
+    lit = ((base + ldr_at + 4) & ~3) + 4 * image[ldr_at]
+    table = struct.unpack_from("<I", image, lit - base)[0]
+    t = table - base
+    if not (0 <= t and t + count * stride <= len(image)) or stride < 4:
+        raise PatchError(f"GBK glyph table {table:#x} ({count}x{stride}) is outside the image")
+    codes = [image[t + k * stride: t + k * stride + 2] for k in range(count)]
+    if codes.count(GBK_USED) != 1:
+        raise PatchError("GBK glyph table does not hold exactly one 欧 entry")
+    outside = image[:t] + b"\0\0" + image[t + count * stride:]
+    dead = [k for k, c in enumerate(codes) if c != GBK_USED and outside.find(c) < 0]
+    runs, k = [], 0
+    while k < count:
+        if k in dead:
+            s = k
+            while k + 1 < count and k + 1 in dead:
+                k += 1
+            runs.append((table + s * stride, table + (k + 1) * stride))
+        k += 1
+    lay.glyph_table, lay.glyph_count, lay.glyph_stride, lay.glyph_free = table, count, stride, runs
+    biggest = max((hi - lo for lo, hi in runs), default=0)
+    lay.note(f"GBK glyph table     {table:#010x}  ({count} x {stride} bytes, {len(dead)} never drawn, largest dead run {biggest} bytes)")
 
 
 def references_to(image, base, lo, hi):
@@ -296,38 +362,65 @@ def build(image, lay):
     # Stubs: displaced(4) push(2) bl entry(4) for banner kinds;
     #        displaced(4) push(2) adr r0,fmt(2) bl tail(4) for cave kinds. The BL
     #        clobbers lr, which the stub already pushed; the tail's pop returns with it.
-    stub_addr, p = {}, lay.cave
-    for name, (_, kind) in STUBS.items():
-        stub_addr[name] = p
-        p += 10 if kind in BANNER_KINDS else 12
-    cave_fmt, q = {}, (p + 3) & ~3
-    for _, kind in STUBS.values():
-        if kind not in BANNER_KINDS and kind not in cave_fmt:
-            cave_fmt[kind] = q
-            q = (q + len(FORMATS[kind]) + 3) & ~3
-    code = bytearray(b"\xff" * (q - lay.cave))
-    for name, (displaced, kind) in STUBS.items():
-        a = stub_addr[name]
-        if kind in BANNER_KINDS:
-            body = displaced + PUSH_R0_R4_LR + bl(a + 6, entry[kind])
+    def assemble(start):
+        stub_addr, p = {}, start
+        for name, (_, kind) in STUBS.items():
+            stub_addr[name] = p
+            p += 10 if kind in BANNER_KINDS else 12
+        cave_fmt, q = {}, (p + 3) & ~3
+        for _, kind in STUBS.values():
+            if kind not in BANNER_KINDS and kind not in cave_fmt:
+                cave_fmt[kind] = q
+                q = (q + len(FORMATS[kind]) + 3) & ~3
+        code = bytearray(b"\xff" * (q - start))
+        for name, (displaced, kind) in STUBS.items():
+            a = stub_addr[name]
+            if kind in BANNER_KINDS:
+                body = displaced + PUSH_R0_R4_LR + bl(a + 6, entry[kind])
+            else:
+                body = displaced + PUSH_R0_R4_LR + adr(a + 6, cave_fmt[kind]) + bl(a + 8, tail)
+            code[a - start: a - start + len(body)] = body
+        for kind, a in cave_fmt.items():
+            code[a - start: a - start + len(FORMATS[kind])] = FORMATS[kind]
+        # Do not keep padding after the last byte actually used.
+        end = max([p] + [a + len(FORMATS[k]) for k, a in cave_fmt.items()])
+        return stub_addr, bytes(code[:end - start]), end
+
+    # 1) The cave after the image (all versions up to v1.1.0; output unchanged).
+    stub_addr, code, end = assemble(lay.cave)
+    if end <= lay.calibration:
+        out += code
+        lay.stub_lo, lay.stub_hi = lay.cave, end
+        lay.note(f"stubs               {lay.cave:#010x}..{end:#010x}  (cave; {lay.calibration - end} bytes spare before calibration)")
+    else:
+        # 2) Dead GBK glyph entries (v1.2.0: the image grew and the cave keeps only 20 bytes).
+        lay.note(f"cave too small      stubs need {end - lay.cave} bytes, {lay.calibration - lay.cave} free before calibration")
+        if lay.glyph_error:
+            raise PatchError(f"no room in the cave and no glyph fallback: {lay.glyph_error}")
+        for lo, hi in lay.glyph_free:
+            start = (lo + 3) & ~3          # keep the G format 4-aligned for its ADR
+            stub_addr, code, end = assemble(start)
+            if end <= hi:
+                break
         else:
-            body = displaced + PUSH_R0_R4_LR + adr(a + 6, cave_fmt[kind]) + bl(a + 8, tail)
-        code[a - lay.cave: a - lay.cave + len(body)] = body
-    for kind, a in cave_fmt.items():
-        code[a - lay.cave: a - lay.cave + len(FORMATS[kind])] = FORMATS[kind]
-    # Do not append padding after the last byte actually used.
-    p = max([p] + [a + len(FORMATS[k]) for k, a in cave_fmt.items()])
-    code = code[:p - lay.cave]
-    if p > lay.calibration:
-        raise PatchError(f"no room: patch ends {p:#x}, calibration at {lay.calibration:#x}")
+            raise PatchError(f"no room: cave too small and no dead glyph run holds {len(code)} bytes")
+        out[start - base: end - base] = code
+        # The glyph routine compares every entry's first 2 bytes to the string's GBK pair;
+        # make sure the code never forms the only drawn code (欧) at an entry start.
+        t, s = lay.glyph_table, lay.glyph_stride
+        for k in range(lay.glyph_count):
+            e = t + k * s
+            if start <= e < end and out[e - base: e - base + 2] == GBK_USED:
+                raise PatchError(f"stub bytes at glyph entry {k} read as the 欧 code")
+        lay.stub_lo, lay.stub_hi = start, end
+        k0, k1 = (start - t) // s, (end - 1 - t) // s
+        lay.note(f"stubs               {start:#010x}..{end:#010x}  (dead GBK glyph entries {k0}..{k1}; image size unchanged)")
 
     out[lay.banner - base: lay.banner_end - base] = area
     out[lay.banner_bl - base: lay.banner_bl - base + 4] = NOP + NOP
-    out += code
     for name, stub in HOOKS.items():
         a = lay.funcs[name]
         out[a - base + 2: a - base + 6] = bl(a + 2, stub_addr[stub])
-    lay.note(f"stubs               {lay.cave:#010x}..{p:#010x}  ({lay.calibration - p} bytes spare before calibration)")
     return bytes(out)
 
 
@@ -442,7 +535,7 @@ def verify(orig, patched, lay):
     base = lay.base
     allowed = [(lay.funcs[n] + 2, lay.funcs[n] + 6) for n in HOOKS]
     allowed += [(lay.banner, lay.banner_end), (lay.banner_bl, lay.banner_bl + 4),
-                (base + len(orig), base + len(patched))]
+                (lay.stub_lo, lay.stub_hi)]
     stray = [(a, b) for a, b in changed_ranges(orig, patched, base)
              if not any(lo <= a and b <= hi for lo, hi in allowed)]
     lay.note("byte diff           " + ("only planned areas changed" if not stray else f"UNEXPECTED {stray}"))

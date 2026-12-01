@@ -22,7 +22,7 @@ from datetime import datetime
 from typing import Any, Optional
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from lcr_serial import AUTO_PORT, format_screen, run_reader  # noqa: E402
+from lcr_serial import AUTO_PORT, SKIP, format_screen, run_reader  # noqa: E402
 import lcr_draw  # noqa: E402
 import lcr_interpret  # noqa: E402
 import lcr_store  # noqa: E402
@@ -52,8 +52,14 @@ class LcrMonitor:
         # Restore the persisted cache so the history survives an MCP-server restart.
         if history_path:
             restored, next_id = lcr_store.load(history_path, history)
-            self._items.extend(restored)
+            # Apply today's rules to records saved by an older version: drop what would no
+            # longer be stored, and recompute interpretation/plausibility. Ids are kept.
+            original = [dict(r) for r in restored]   # _enrich edits top-level keys in place
+            refreshed = [_enrich(r) for r in restored if _storable(r)]
+            self._items.extend(refreshed)
             self._next_id = next_id
+            if refreshed != original:
+                lcr_store.save(history_path, refreshed, history, next_id=next_id)
         self._cond = threading.Condition()
         self._stop = threading.Event()
         self._thread = None
@@ -255,6 +261,24 @@ def _record(record_id, result):
         "fields": fields,
         "display": format_screen(result),
     }
+    return _enrich(record)
+
+
+def _storable(record):
+    """False for a record the reader no longer stores: a bad contact, or a progress screen
+    with no value (e.g. "Voltage Regulation Diode" above "Test-In-Process")."""
+    if record.get("error"):
+        return False
+    if not record.get("fields") and (str(record.get("type", "")).startswith("Voltage Regulation")
+                                     or any(t in SKIP for t in str(record.get("pins", "")).split())):
+        return False
+    return True
+
+
+def _enrich(record):
+    """(Re)compute the derived blocks of a record from its measured data, in place."""
+    record.pop("interpretation", None)
+    record.pop("plausibility", None)
     # Additive: explain what each value means and how the tester got it, and name the
     # datasheet grandeur to look up. Absent for types with no interpreter yet.
     interpretation = lcr_interpret.interpret(record)
@@ -279,7 +303,8 @@ Pick the tool by intent:
   an MCP result is not rendered as an image in the chat. Check age_s so you do not show a stale card.
 - Several parts (matching, sorting): call measure_batch(count). It returns the last N records with
   display=false and no SVG; present a table, not cards.
-- draw_measurement(id) redraws one specific card on request. get_status when nothing arrives (tester
+- A card already shown in this conversation: re-embed its existing artifact; do not call any tool.
+  draw_measurement(id) renders a card not shown yet (e.g. one part of a batch, on request). get_status when nothing arrives (tester
   off or port busy). delete_measurements(ids) removes specific entries the user asks to drop;
   clear_measurements empties the whole history.
 
@@ -312,15 +337,27 @@ def create_server(monitor):
         return monitor.status()
 
     @mcp.tool(annotations=READ_ONLY)
-    def get_latest_measurement() -> dict[str, Any]:
-        """Return the most recent measurement, or found=false when none is stored.
+    def show_last_measurement(style: Optional[str] = None) -> dict[str, Any]:
+        """Get the most recent measurement AND its component-card SVG, ready to display.
 
-        Result: {found, measurement}. A measurement has id (increasing integer), timestamp
-        (ISO 8601, local time), type (e.g. "Diode", "Transistor(NPN)", "Resistance",
-        "Unknown/No Component"), pins (e.g. "3 1" or "B2 C3 E1"), error (true for
-        "Unknown/No Component"), part_number and note (user-declared, null until set via
-        set_part_number), fields (list of {label, text, value, unit, si, si_unit}) and display
-        (the one-line text as on the LCD, e.g. "Diode  pins 3 1  Vf=262 mV").
+        Use this for a SINGLE component the user just tested: the server logs every test
+        continuously, so this reads the latest stored record without waiting — the user tests
+        at their own pace, then you call this. It is non-blocking.
+
+        The result sets `display: true` and includes `svg`: the calling agent MUST show that SVG
+        as a component card (e.g. via its artifact tool), because an MCP result is not rendered
+        as an image in the chat. `age_s` is how many seconds ago the measurement was received —
+        if it is large, the "latest" record may be a previous part, so say so rather than showing
+        a stale card. If the card is already shown in this conversation, re-embed that artifact
+        instead of calling this again.
+        style: "iec" (rectangle resistor, as the tester draws it) or "ieee" (zigzag); omitted =
+        locale default. Result: {found, display, age_s, connected, measurement, svg}.
+
+        A measurement has id (increasing integer), timestamp (ISO 8601, local time), type (e.g.
+        "Diode", "Transistor(NPN)", "Resistance"), pins (e.g. "3 1" or "B2 C3 E1"), part_number
+        and note (user-declared, null until set via set_part_number), fields (list of {label,
+        text, value, unit, si, si_unit}) and display (the one-line text as on the LCD, e.g.
+        "Diode  pins 3 1  Vf=262 mV"). Bad contacts ("Unknown/No Component") are never stored.
 
         Some types also carry `interpretation`: what each value means and how the tester
         obtained it (plain-language `explain`), plus a structured `datasheet` hint per point
@@ -333,26 +370,6 @@ def create_server(monitor):
         meaning the component is likely outside the tester's domain (an IC / voltage regulator).
         When present, STILL show the card, then explain to the user why the detection is not
         trustworthy, using `reason`. Absent = nothing suspect.
-        """
-        r = monitor.latest()
-        return {"found": r is not None, "measurement": r}
-
-    @mcp.tool(annotations=READ_ONLY)
-    def show_last_measurement(style: Optional[str] = None) -> dict[str, Any]:
-        """Get the most recent measurement AND its component-card SVG, ready to display.
-
-        Use this for a SINGLE component the user just tested: the server logs every test
-        continuously, so this reads the latest stored record without waiting — the user tests
-        at their own pace, then you call this. It is non-blocking.
-
-        The result sets `display: true` and includes `svg`: the calling agent MUST show that SVG
-        as a component card (e.g. via its artifact tool), because an MCP result is not rendered
-        as an image in the chat. `age_s` is how many seconds ago the measurement was received —
-        if it is large, the "latest" record may be a previous part, so say so rather than showing
-        a stale card. `error` is true for "Unknown/No Component" (a bad contact), in which case
-        there is no svg to show.
-        style: "iec" (rectangle resistor, as the tester draws it) or "ieee" (zigzag); omitted =
-        locale default. Result: {found, display, age_s, connected, measurement, svg}.
         """
         r = monitor.latest()
         if r is None:
@@ -372,9 +389,10 @@ def create_server(monitor):
         and clutter the chat — present a summary table instead, and use draw_measurement only if
         the user asks to see one specific part.
 
-        Result: {count, requested, display, measurements}. `measurements` is oldest-first. It MAY
-        include `Unknown/No Component` (bad contacts) or a different type; flag and exclude those
-        when matching rather than trusting the raw last-N blindly.
+        Result: {count, requested, display, measurements}. `measurements` is oldest-first, same
+        record format as show_last_measurement. It MAY include a different type than the batch
+        (e.g. a diode among transistors); flag and exclude those when matching rather than
+        trusting the raw last-N blindly.
         """
         requested = max(1, int(count))
         items = monitor.list(limit=requested)
@@ -382,12 +400,14 @@ def create_server(monitor):
 
     @mcp.tool(annotations=READ_ONLY)
     def list_measurements(limit: int = 20, type_filter: Optional[str] = None) -> dict[str, Any]:
-        """List stored measurements, oldest first, at most `limit` (the most recent ones).
+        """List the most recent stored measurements, oldest first: 20 by default (`limit`).
 
+        Keep the default unless you need older records; prefer type_filter to narrow the list.
         type_filter keeps only types containing that text, case-insensitive
         ("transistor" matches NPN and PNP, "diode" matches "Diode" and "Two diode").
-        Result: {count, total_stored, measurements}. Same record format as
-        get_latest_measurement. The server keeps the last 200 measurements by default.
+        Result: {count, total_stored, measurements}. `total_stored` is the size of the whole
+        history (up to 200 kept on disk), not the number returned. Same record format as
+        show_last_measurement.
         """
         items = monitor.list(limit, type_filter)
         return {"count": len(items), "total_stored": monitor.status()["measurement_count"],

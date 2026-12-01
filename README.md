@@ -32,6 +32,12 @@ For a JFET or BJT it also plots the measured point on the manufacturer's curve f
 
 ![MPF4393 conformance table and the measured point plotted on the datasheet curve](img/measurement_plot.png)
 
+It can also compare several parts on one curve. Here six 2N4125 PNP transistors from two suppliers
+sit on the datasheet's hFE-vs-Ic chart: the green ones fall on the 25 °C typical curve, while the red
+ones sit close to the 125 °C curve and also read about 35 mV lower Ube, a hint of a different die:
+
+![Six 2N4125 transistors from two suppliers plotted on the datasheet's hFE vs collector current curve](img/2N4125_comparison.png)
+
 ## The three blocks
 
 | Block | Role | Details |
@@ -40,7 +46,10 @@ For a JFET or BJT it also plots the measured point on the manufacturer's curve f
 | [`lcr-p1-mcp/`](lcr-p1-mcp/README.md) | Reads that serial stream and exposes it as an MCP server: live measurements, interpretation, plausibility flags, persisted history, component-card SVGs. | `lcr-p1-mcp/README.md` + `lcr-p1-mcp/docs/test-bench-*.md` |
 | [`datasheet-explorer/`](datasheet-explorer/README.md) | Turns a datasheet PDF curve back into calibrated (x, y) data, so a measurement can be plotted on the manufacturer's curve. Vector PDFs only. | `datasheet-explorer/README.md` + `datasheet-explorer/docs/` |
 
-Plus [`datasheets/`](datasheets/) — a drop zone for datasheet PDFs you supply (git-ignored, not
+Plus [`pdf-maps/`](pdf-maps/README.md) — shared reading notes for datasheet PDFs (which figure, which
+curve is what), tied to each PDF by its SHA-256; no PDF and no spec value in them.
+
+And [`datasheets/`](datasheets/) — a drop zone for datasheet PDFs you supply (git-ignored, not
 shipped: vendor copyright), and [`.kiro/`](.kiro/) — the Kiro agent, steering and skills (below).
 
 ## Prerequisites
@@ -61,9 +70,13 @@ shipped: vendor copyright), and [`.kiro/`](.kiro/) — the Kiro agent, steering 
 ## Setup
 
 1. Flash the patched firmware: see [`firmware-patcher/README.md`](firmware-patcher/README.md).
-2. Create `.kiro/settings/mcp.json` (git-ignored, so a fresh clone has none). Use absolute paths to
-   your clone. You do not need to set the COM port: the `lcr-p1` server finds the tester's CH340
-   (USB id `1A86:7523`) on its own:
+2. Copy [`.kiro/settings/mcp.json.sample`](.kiro/settings/mcp.json.sample) to
+   `.kiro/settings/mcp.json` (git-ignored, so your local paths stay out of the repo) and replace
+   `C:\path\to\fnirsi-lcr-p1-toolkit` with the absolute path of your clone:
+   ```powershell
+   Copy-Item .kiro\settings\mcp.json.sample .kiro\settings\mcp.json
+   ```
+   Or write it by hand. It holds three servers:
    ```json
    {
      "mcpServers": {
@@ -81,6 +94,8 @@ shipped: vendor copyright), and [`.kiro/`](.kiro/) — the Kiro agent, steering 
      }
    }
    ```
+   You do not need to set the COM port: the `lcr-p1` server finds the tester's CH340
+   (USB id `1A86:7523`) on its own.
    To force a port (for example with two CH340 adapters plugged in), add `"--port", "COMx"` to the
    `lcr-p1` args; Device Manager lists it as "USB-SERIAL CH340 (COMx)" under *Ports (COM & LPT)*.
    If Kiro still cannot find `uv`, replace `"uv"` with its full path (`(Get-Command uv).Source`).
@@ -95,8 +110,8 @@ shipped: vendor copyright), and [`.kiro/`](.kiro/) — the Kiro agent, steering 
 2. The **`lcr-p1` MCP server** parses it into a measurement (with quirks handled: Idss ÷10, the
    hard-coded JFET pinch-off zero, the diode Ir ÷10, the "Cap" artefact).
 3. The **agent** picks the matching skill and judges the reading:
-   - **Number check** (Zener, diode, R/L/C, MOSFET Vth) → datasheet value via the **datasheets.md**
-     MCP (`get_unified_datasheet`), or a PDF you dropped in `datasheets/`.
+   - **Number check** (Zener, diode, R/L/C, MOSFET Vth) → datasheet value from a PDF you dropped in
+     `datasheets/`, else the **datasheets.md** MCP (`get_unified_datasheet`).
    - **Curve check** (BJT hFE-vs-Ic, JFET transfer) → the **`datasheet-explorer`** MCP extracts the
      curve and the skill overlays the measured point on it.
 4. The verdict is **consistent / borderline-consistent / inconsistent**, always with the single-bias
@@ -123,12 +138,15 @@ The agent never waits on hardware: ask, test, then say *"it's ready"* / *"I've t
 ## The Kiro agent, steering and skills (`.kiro/`)
 
 - **Agent** `agents/component-iq.md` — the conversational assistant; routes to the right tools/skills.
-- **Steering** (always-on knowledge):
-  - `steering/component-conformance.md` — the conformance method: procedure not profiles, verdict
-    vocabulary, what the tester can and cannot prove, where datasheet values come from.
-  - `steering/fnirsi-lcr-p1-serial-patch.md` — the **single source of truth** for the firmware
-    reverse-engineering: flash layout, hook/stub design, serial protocol, and the playbook for when a
-    new official image breaks the patcher.
+- **Steering** (project knowledge, each file loaded only when relevant):
+  - `steering/component-conformance.md` (always) — the conformance method: procedure not profiles,
+    verdict vocabulary, what the tester can and cannot prove, where datasheet values come from.
+  - `steering/fnirsi-lcr-p1-mcp-reader.md` (when working in `lcr-p1-mcp/`) — the serial protocol as
+    the PC reads it, reader facts (screen grouping, decimal merge, diode pin order, units) and the MCP
+    server's files.
+  - `steering/fnirsi-lcr-p1-serial-patch.md` (auto, for firmware work) — the **single source of
+    truth** for the firmware reverse-engineering: flash layout, hook/stub design, serial protocol, and
+    the playbook for when a new official image breaks the patcher.
 - **Skills** (one per component family, loaded on demand):
   - `check-bjt-consistency` — bipolar transistor (hFE-vs-Ic curve).
   - `check-jfet-consistency` — JFET (Idss ÷10, |VGS(off)|, transfer / Idss-relation curve).

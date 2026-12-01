@@ -371,7 +371,7 @@ Use `.op`. The read happens seconds after the boost starts. Add the boost's outp
 
 ## 8. Notes and discrepancies
 
-- **Diode pin order on screen and serial.** `FUN_0800A22C` (called from `show_diode`) draws the symbol with the bar and the triangle tip on the left (triangle vertices x+11, x+17, x+17). It prints the **cathode** probe number (+0x0E, red box) on the left first and the anode (+0x02, blue box 0x04DB) on the right second. The serial reader therefore receives `cathode anode`. The steering note "Diode `3 1` = anode, cathode" contradicts this code reading. Verify with a diode of known orientation before relying on either. (This file does not change the reader.)
+- **Diode pin order on screen and serial.** `FUN_0800A22C` (called from `show_diode`) draws the symbol with the bar and the triangle tip on the left (triangle vertices x+11, x+17, x+17). It prints the **cathode** probe number (+0x0E, red box) on the left first and the anode (+0x02, blue box 0x04DB) on the right second. The serial reader therefore receives `cathode anode`. Confirmed on hardware with a diode of known orientation (cathode in hole 1 gives serial `1 3`, flipped gives `3 1`); steering `fnirsi-lcr-p1-mcp-reader.md` records it. (This file does not change the reader.)
 - Battery and Vcc channels, seen in passing: ADC ch8 → battery = 2·U8 + 200 mV (`main` 0x0800B958). ADC ch0 → Vcc = 2·U0 (`FUN_080041C4`). Neither affects these benches except through Vcc.
 
 ## 9. UNRESOLVED summary

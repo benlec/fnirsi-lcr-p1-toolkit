@@ -1,7 +1,7 @@
 # `extract_curve` — known limitations
 
 What the curve extractor does **not** yet get right, found by running the bench test
-(`_bench.py`) on the figure that matters per component family across several datasheets.
+(a throwaway `_bench.py` script, not kept in the repo) on the figure that matters per component family across several datasheets.
 Read this before trusting an extracted series, and before extending the code.
 
 Scope reminder: curve extraction is only built for **BJT** (hFE vs Ic) and **JFET**
@@ -96,3 +96,35 @@ span instead. This only affects how the bench scores calibration, not the extrac
   returns them largest-first but cannot say which is which — the caller maps them via the legend.
 - Proving authenticity. Placing a reading on a TYPICAL manufacturer curve is an indicator, never a
   proof; this is inherent and stated with every result.
+
+## Fixed (2026-11, pedal-parts survey)
+
+Each fix has a unit test in `test_datasheet_pdf_fixes.py`; the 16 previously mapped figures were
+re-extracted before and after and are unchanged (2N2222A Fig 3 moves its 500 mA end by 0.1 %,
+because its `1.0 k` X label is now read as 1000).
+
+- **Negative log axis** (PNP, onsemi BC557C Fig 1: Ic -0.2 ... -200 mA): the log fit used to need
+  all-positive ticks, so the axis fell back to linear. It now fits log of the magnitude and keeps
+  the sign.
+- **SI suffix on tick labels** (MPSA13 Fig 8: `2.0 k` ... `200 k`): words with letters were
+  dropped, so the labels read 1000x too small and the two widest labels were missed. A trailing
+  `k`/`M` (attached or as the next word) now multiplies the value.
+- **Several curves in one path with a U-turn** (MPSA13 Fig 8: 125 C drawn right-to-left, a short
+  vertical pen step, then 25 C left-to-right): `_split_segments` now also cuts at a near-vertical
+  jump where the x direction reverses, and a path that fails the smoothness test as a whole is
+  split first and its smooth pieces kept.
+- **Duplicate figure number** (onsemi BC237/BC239C: an empty `Figure 1.` placeholder under the
+  table, then the real `Figure 1. Normalized DC Current Gain`): `list_figures` keeps, per number,
+  the first caption that has a title.
+- **Graphs with no "Figure N" caption** (Fairchild layout, 2N4125: the bold title sits above the
+  plot). On a page with no captioned figure, `list_figures` now finds each plot frame and the bold
+  title just above it, numbers these graphs after the captioned ones in document order, and gives
+  them their own crop (`region`, `captioned: false`). Pages with "Figure N" captions are not
+  scanned, so captioned datasheets list exactly the same figures as before (checked on 31 PDFs).
+- **Y tick labels grouped by their right edge** (they are right-aligned against the axis). Grouping by
+  centre split `50` from `100`...`250` (2N4125) and dropped end ticks elsewhere. On captioned
+  datasheets this adds the missing end ticks: 2N2222A, 2N3904, BC550, MPF4393 now calibrate on their
+  full Y axis (values move by up to ~1 %, BC550's curve now runs to 300 mA, MPF4393's VGS(off) curve
+  gains its low end), and BC183 Fig 1 now yields 2 of its 3 curves instead of none.
+- **A rotated axis title's "-" is no longer read as a minus sign** on the tick next to it
+  (`hFE - TYPICAL ...` turned 2N4125's bottom tick `50` into -50).

@@ -310,6 +310,37 @@ def test_clear_then_restart_keeps_ids_increasing(tmp_path):
     assert LcrMonitor("FAKE", history_path=path).add(parse_lines(NPN))["id"] == 3
 
 
+def test_restart_reapplies_current_rules_to_old_records(tmp_path):
+    """Records saved by an older version: a progress screen stored as a measurement, and a
+    G 1 S 1 D 1 JFET saved before plausibility existed. A restart drops the first, flags the
+    second, keeps part numbers, ids and next_id, and rewrites the file."""
+    import json
+    path = tmp_path / "h.json"
+    zero = {"text": "0", "value": 0, "unit": "mA", "si": 0.0, "si_unit": "A"}
+    old = [
+        {"id": 7, "timestamp": "t", "type": "Field-Effect Tube(P-JEFT)", "pins": "G 1 S 1 D 1",
+         "error": False, "part_number": "J175", "note": None,
+         "fields": [dict(zero, label="Id"), dict(zero, label="Idss")], "display": "x"},
+        {"id": 18, "timestamp": "t", "type": "Voltage Regulation Diode", "pins": "Test-In-Process",
+         "error": False, "part_number": None, "note": None, "fields": [], "display": "x"},
+        {"id": 19, "timestamp": "t", "type": "Voltage Regulator Diode", "pins": "K A",
+         "error": False, "part_number": None, "note": None,
+         "fields": [{"label": "Vext", "text": "5.29", "value": 5.29, "unit": "V", "si": 5.29,
+                     "si_unit": "V"}], "display": "x"},
+    ]
+    path.write_text(json.dumps({"version": 1, "max": 200, "next_id": 30, "measurements": old}),
+                    encoding="utf-8")
+    m = LcrMonitor("FAKE", history_path=str(path))
+    assert [r["id"] for r in m.list(10)] == [7, 19]
+    jfet = m.get(7)
+    assert jfet["plausibility"]["ok"] is False and jfet["part_number"] == "J175"
+    assert "interpretation" in jfet
+    assert "plausibility" not in m.get(19)
+    saved = json.loads(path.read_text(encoding="utf-8"))
+    assert [r["id"] for r in saved["measurements"]] == [7, 19] and saved["next_id"] == 30
+    assert m.add(parse_lines(NPN))["id"] == 30
+
+
 def test_monitor_thread_end_to_end():
     port = serial.serial_for_url("loop://", timeout=0.05)
     m = LcrMonitor("loop://", gap=0.1, open_port=lambda: port)
@@ -344,7 +375,7 @@ def data(result):
 def test_tool_list():
     mcp = create_server(LcrMonitor("FAKE"))
     tools = call(mcp, lambda c: c.list_tools())
-    assert {t.name for t in tools} == {"get_status", "get_latest_measurement", "show_last_measurement",
+    assert {t.name for t in tools} == {"get_status", "show_last_measurement",
                                        "measure_batch", "list_measurements", "clear_measurements",
                                        "draw_measurement", "set_part_number", "delete_measurements"}
     assert all(t.description for t in tools)
@@ -356,13 +387,11 @@ def test_tools_outputs():
 
     async def scenario(c):
         res = {}
-        res["empty"] = data(await c.call_tool("get_latest_measurement", {}))
         res["show_empty"] = data(await c.call_tool("show_last_measurement", {}))
         m.add(parse_lines(DIODE))
         m.add(parse_lines(NPN))
         res["show"] = data(await c.call_tool("show_last_measurement", {}))
         res["batch"] = data(await c.call_tool("measure_batch", {"count": 2}))
-        res["latest"] = data(await c.call_tool("get_latest_measurement", {}))
         res["list"] = data(await c.call_tool("list_measurements", {"limit": 10}))
         res["filtered"] = data(await c.call_tool("list_measurements", {"type_filter": "transistor"}))
         res["status"] = data(await c.call_tool("get_status", {}))
@@ -373,7 +402,6 @@ def test_tools_outputs():
         return res
 
     r = call(mcp, scenario)
-    assert r["empty"] == {"found": False, "measurement": None}
     # show_last_measurement with nothing stored
     assert r["show_empty"]["found"] is False and r["show_empty"]["svg"] is None and r["show_empty"]["display"] is False
 
@@ -396,7 +424,6 @@ def test_tools_outputs():
     assert [x["id"] for x in b["measurements"]] == [1, 2]
     assert "svg" not in b
 
-    assert r["latest"]["found"] and r["latest"]["measurement"]["id"] == 2
     assert [x["id"] for x in r["list"]["measurements"]] == [1, 2] and r["list"]["total_stored"] == 2
     assert [x["type"] for x in r["filtered"]["measurements"]] == ["Transistor(NPN)"]
     s = r["status"]

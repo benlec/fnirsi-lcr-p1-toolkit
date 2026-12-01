@@ -18,7 +18,7 @@ and the agent reads what is stored. No tool waits or blocks.
 
 ## Run
 
-As an MCP server, in `.kiro/settings/mcp.json`:
+As an MCP server, in `.kiro/settings/mcp.json` (start from `../.kiro/settings/mcp.json.sample`):
 
 ```json
 "lcr-p1": {
@@ -57,9 +57,8 @@ uv run --no-project --with pyserial python lcr_serial.py COM9 --csv measurements
 |---|---|
 | `show_last_measurement(style)` | One part the user just tested: latest record plus its component-card SVG. Check `age_s` to avoid a stale card. |
 | `measure_batch(count)` | Several parts (matching, sorting): the last `count` records, without cards. |
-| `get_latest_measurement()` | Latest record only. |
 | `list_measurements(limit, type_filter)` | Stored records, oldest first. `type_filter="transistor"` matches NPN and PNP. |
-| `draw_measurement(measurement_id, style)` | Re-render one record as an SVG card. |
+| `draw_measurement(measurement_id, style)` | Render one record as an SVG card (a card not shown yet). To show a card already in the chat again, re-embed its artifact instead. |
 | `set_part_number(part_number, note, measurement_id)` | Attach the part the user believes it is ("2N5089"). A claim to verify, not a fact. |
 | `delete_measurements(measurement_ids)` | Remove only the listed records (memory and `lcr_history.json`). Ids are never reused. |
 | `clear_measurements()` | Empty the history. Ids keep increasing, also across a restart. |
@@ -95,7 +94,6 @@ Bad contacts (`Unknown/No Component`) are not stored and do not consume an id.
 | `lcr_history.json` | The persisted history. User data, git-ignored. |
 | `test_lcr_mcp.py` | Tests, no hardware needed (fake port or pyserial `loop://`). |
 | `docs/test-bench-*.md` | Reverse-engineered test conditions per component type (bias, currents, firmware display quirks). |
-| `benches/*.json` | Same bench facts as data. Written for a SPICE comparison that was abandoned; kept as reference. |
 
 ## Tests
 

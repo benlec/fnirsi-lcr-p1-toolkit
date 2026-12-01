@@ -42,16 +42,19 @@ measured value against one datasheet band. No curve.
 The spec range is **not** recalled from memory. It is read from a datasheet, in this order; stop at
 the first that yields the field:
 
-1. **`get_unified_datasheet` (datasheets.md MCP)** — the structured, cross-manufacturer parse. Give
-   it the `part_number` (or a uuid). It returns min/typ/max with the test condition. This is the
-   default source for every number-check row above.
-2. **`get_pdf_datasheet` (datasheets.md MCP) → read the PDF text** — when the part is in datasheets.md
-   but the unified parse is missing the field, or the value looks wrong (the unified view is BETA;
-   trust the markdown over it).
-3. **A datasheet PDF the user dropped in `datasheets/`** — our own drop zone, and the primary path
-   when the part is not in datasheets.md at all. Read it with a `uv run --with pymupdf` text extract.
+1. **A datasheet PDF in `datasheets/`** (or its `.txt` extract) — the real datasheet, with its
+   test conditions. Read it with a `uv run --with pymupdf` text extract, saved as a `.txt` next to
+   the PDF.
+2. **`get_unified_datasheet` (datasheets.md MCP)** by part number — the structured,
+   cross-manufacturer parse: min/typ/max with a `source` excerpt carrying the test condition. It
+   is BETA; trust the PDF over it. When it returns "No component found", `search_component` is the
+   filtered fallback, and `get_pdf_datasheet` gives a hit's PDF.
+3. **Web search + ask the user to drop the PDF** into `datasheets/`.
 4. **General knowledge, explicitly labelled "unverified"** — last resort only, and it MUST be
    labelled as such in the verdict. Never present a remembered number as a datasheet fact.
+
+The full rules (category filter, private clones, substitutes) are in the `component-conformance`
+steering, "Lookup order".
 
 ### Worked example and its lesson (measurement #19, a Zener)
 Tester read **Vz = 5.29 V**, declared 1N4733A (a ~5.1 V ±5% Zener, Izt 49 mA). 5.29 V sits inside
@@ -62,7 +65,7 @@ Tester read **Vz = 5.29 V**, declared 1N4733A (a ~5.1 V ±5% Zener, Izt 49 mA). 
 - When this was first done, the 5.1 V / ±5% / Izt figures came from **memory**, and 1N4733A is **not
   in datasheets.md** (`get_unified_datasheet` and the REST `part_number=` lookup both return nothing).
   So the only honest status is "general knowledge, unverified" (source step 4) until a 1N4733A
-  datasheet is dropped into `datasheets/` (step 3). This is why the source chain above exists: the
+  datasheet is dropped into `datasheets/` (step 1). This is why the source chain above exists: the
   common failure is not a missing tool, it is a part no database carries.
 
 ### Why we do not build our own number-extraction tool

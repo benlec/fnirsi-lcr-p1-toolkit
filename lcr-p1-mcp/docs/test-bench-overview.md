@@ -70,7 +70,11 @@ depletion/JFET path, `FUN_08008534` enhancement/BJT/thyristor path, plus `FUN_08
 The hFE 221 / Ie 2.10 mA "anchor" is a mix of two separate readings; each individual reading
 reconciles at Vcc 4.94 V to ~1 %.
 
-## Modelability for SPICE (step 5 outlook)
+## Modelability for SPICE (historical)
+
+The SPICE comparison was abandoned; the reasons are in steering `component-conformance.md`
+("Why SPICE was tried and abandoned"). This table is kept as the record of that assessment.
+
 
 | Family | SPICE match | Caveat |
 |---|---|---|
@@ -91,7 +95,7 @@ reconciles at Vcc 4.94 V to ~1 %.
 4. **Calibration record** contents (not in the .bin; dump from a real unit).
 5. **Zener test current** and divider ratio (boost circuit behind PF6) — blocks the Zener bench.
 6. **Diode "Cap" ADC sample window**; whether the Ir ÷10 is intentional.
-7. **Pin ordering of the diode card** (cathode may be sent first; the steering note may be wrong) — check with a known diode.
+7. ~~**Pin ordering of the diode card**~~ resolved: the cathode is sent first, confirmed on hardware with a known diode (steering `fnirsi-lcr-p1-mcp-reader.md`).
 8. **FET/thyristor pass-fail thresholds** certain from code but unconfirmed on hardware; two display bugs noted (Idss ÷10 too low; depletion MOSFET shown on JFET screen).
 
 ## False detections: parts outside the tester's domain
@@ -118,11 +122,3 @@ When either holds, the MCP attaches `plausibility: {ok:false, reason}` to the re
 still shows the card (it is what the tester believed), then explains why the detection is not
 trustworthy. This is value the bare tester does not provide: the tester asserts "P-JFET", the
 agent can say "this is not a credible JFET — likely an IC outside the tester's domain".
-
-## Next steps (project plan)
-
-- **Step 2 — freeze the benches as data:** one record per component type holding rail, resistors,
-  bias, measured quantity and raw→value formula, derived from these docs.
-- **Step 3 — expose them as MCP resources** so the SPICE server and a human can read them.
-- **Step 4 — validate in SPICE** against the anchor parts (NPN, diodes) before trusting any bench.
-- **Step 5 — build the SPICE MCP** (`simulate_part`, `check_conformance`) on the validated benches.
