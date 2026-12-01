@@ -46,11 +46,9 @@ ones sit close to the 125 °C curve and also read about 35 mV lower Ube, a hint 
 | [`lcr-p1-mcp/`](lcr-p1-mcp/README.md) | Reads that serial stream and exposes it as an MCP server: live measurements, interpretation, plausibility flags, persisted history, component-card SVGs. | `lcr-p1-mcp/README.md` + `lcr-p1-mcp/docs/test-bench-*.md` |
 | [`datasheet-explorer/`](datasheet-explorer/README.md) | Turns a datasheet PDF curve back into calibrated (x, y) data, so a measurement can be plotted on the manufacturer's curve. Vector PDFs only. | `datasheet-explorer/README.md` + `datasheet-explorer/docs/` |
 
-Plus [`pdf-maps/`](pdf-maps/README.md) — shared reading notes for datasheet PDFs (which figure, which
-curve is what), tied to each PDF by its SHA-256; no PDF and no spec value in them.
-
-And [`datasheets/`](datasheets/) — a drop zone for datasheet PDFs you supply (git-ignored, not
-shipped: vendor copyright), and [`.kiro/`](.kiro/) — the Kiro agent, steering and skills (below).
+Plus [`datasheets/`](datasheets/README.md) — a drop zone for datasheet PDFs you supply (git-ignored, not
+shipped: vendor copyright) that also holds the shipped PDF maps (`*.map.json`: which figure, which curve is
+what, tied to each PDF by its SHA-256; no spec value in them), and [`.kiro/`](.kiro/) — the Kiro agent, steering and skills (below).
 
 ## Prerequisites
 
