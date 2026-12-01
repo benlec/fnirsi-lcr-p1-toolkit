@@ -96,7 +96,7 @@ def test_find_map_by_stem_then_by_sha(tmp_path, monkeypatch):
     shutil.copy(PDF, pdf)
     shared = tmp_path / "shared"
     shared.mkdir()
-    monkeypatch.setattr(pdf_map, "SHARED_DIR", shared)
+    monkeypatch.setattr(pdf_map, "MAPS_DIR", shared)
     assert pdf_map.find_map(pdf) is None
     (shared / "some-other-name.map.json").write_text(json.dumps(m), encoding="utf-8")
     assert pdf_map.find_map(pdf) == shared / "some-other-name.map.json"   # found by SHA-256
@@ -111,7 +111,7 @@ def test_find_map_by_part_for_a_mirror_copy(tmp_path, monkeypatch):
     # the file name, and check() reports it compatible (same captions and curve counts).
     m = _map_for(PDF)
     m["pdf"]["parts"] = ["XPART1", "XPART2"]
-    monkeypatch.setattr(pdf_map, "SHARED_DIR", tmp_path / "none")
+    monkeypatch.setattr(pdf_map, "MAPS_DIR", tmp_path / "none")
     (tmp_path / "vendor-name.map.json").write_text(json.dumps(m), encoding="utf-8")
     mirror = tmp_path / "XPART1.pdf"
     mirror.write_bytes(open(PDF, "rb").read() + b"\n")
