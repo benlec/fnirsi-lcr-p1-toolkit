@@ -1,0 +1,21 @@
+{
+  "mcpServers": {
+    "datasheets": {
+      "url": "https://api.datasheets.md/mcp"
+    },
+    "lcr-p1": {
+      "command": "uv",
+      "args": [
+        "run",
+        "C:\\path\\to\\fnirsi-lcr-p1-toolkit\\lcr-p1-mcp\\lcr_mcp_server.py"
+      ]
+    },
+    "datasheet-explorer": {
+      "command": "uv",
+      "args": [
+        "run",
+        "C:\\path\\to\\fnirsi-lcr-p1-toolkit\\datasheet-explorer\\datasheet_mcp_server.py"
+      ]
+    }
+  }
+}
